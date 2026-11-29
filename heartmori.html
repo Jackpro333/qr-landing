@@ -1777,6 +1777,11 @@ label.f{display:grid;gap:5px;font-size:13px;font-weight:700;color:var(--appsoft)
 .urlbox{font-size:12px;background:#fff;border:2px dashed #ecd7c8;border-radius:12px;padding:8px 10px;word-break:break-all;user-select:all;margin-bottom:10px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
 .keybox{background:#fff;border:2px dashed #e9c76a;border-radius:14px;padding:10px 14px;display:grid;gap:2px}.keybox small{font-size:12px;color:var(--appsoft)}.keybox b{font:700 18px ui-monospace,Menlo,monospace;letter-spacing:.04em;word-break:break-all}
+.shopc{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;min-height:60px;padding:10px 18px;border:2px solid #f6cdd8;border-radius:18px;background:#fde5eb;color:inherit;text-decoration:none}
+.shopc span{display:grid;gap:2px;text-align:left}
+.shopc b{font-size:15px}
+.shopc small{font-size:12px;color:var(--appsoft)}
+.shopc i{font-style:normal;font-weight:700;font-size:18px;color:#d9577a}
 .recent{display:grid;gap:8px;margin:8px 0 24px}
 .recent a{display:flex;justify-content:space-between;align-items:center;min-height:48px;border:2px solid #efdccf;border-radius:14px;padding:0 14px;background:#fff;color:inherit;text-decoration:none;font-weight:700;font-size:14px}
 .recent a span{font-weight:400;font-size:12px;color:var(--appsoft)}
@@ -2334,7 +2339,8 @@ function vHome(){const rec=LS.get('hm-recent',[]).filter(r=>okCode(r.c)).slice(0
   <p class="fine">PNG로 저장해서 스티커로 인쇄하면 돼요. QR 하나에 일기 하나, 두 자리(분홍·파랑)가 있어요.</p>`
  :`<div class="center" style="flex:0;padding:10px 0 16px"><div class="cp an-beat">${couple('flutter',{stage:1,prop:'qr'})}</div><h1 class="big">QR 하나를 둘이 같이</h1>
   <p class="lead">커플 QR을 만들고, 둘이 같은 QR을 찍으면<br>한 명은 분홍, 한 명은 파랑이 돼요.</p></div>
-  <button class="cta" type="button" data-act="mkqr">새 커플 QR 만들기</button>`}
+  <button class="cta" type="button" data-act="mkqr">새 커플 QR 만들기</button>
+  <a class="shopc" href="heartmori-shop.html${MODE==='local'?'?demo':''}"><span><b>하트모리 상점</b><small>우리 QR을 키링 · 스티커 · 카드로</small></span><i>→</i></a>`}
  ${rec.length?`<p class="lh" style="margin-top:22px"><b>이 기기에서 연 일기</b></p><div class="recent">${rec.map(r=>`<a href="${esc(navURL(r.c))}">${esc(r.n||'이름 없는 일기')}<span>${r.c}</span></a>`).join('')}</div>`:'<div style="height:24px"></div>'}`}
 function pairHTML(m){const s=`<div class="solo" style="--pk-r:${m==='pink'?'7deg':'-7deg'}">${solo(m)}</div>`,q=`<div class="qbox">?</div>`;return`<div class="pair">${m==='pink'?s+q:q+s}</div>`}
 function vCreate(m){const d=ui.draft,def=today();const other=S.seats[OT[m]];
