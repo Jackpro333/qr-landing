@@ -32,7 +32,6 @@ create table if not exists public.hm_replies (
 create index if not exists hm_entries_code_idx on public.hm_entries (code, created_at desc);
 create index if not exists hm_replies_code_idx on public.hm_replies (code);
 
--- v2: 오늘의 봉투(질문), 하트모리 타임, 쪽지, 출석, 소품 선물, 기념일, 느린 편지
 alter table public.hm_couples add column if not exists q_min int not null default 0;
 alter table public.hm_couples add column if not exists q_by text;
 alter table public.hm_couples add column if not exists pink_note text;
@@ -173,7 +172,6 @@ as $$
   end
 $$;
 
--- 하트 조각: 출석 2, 봉투 답 3, 추억 2, 답장 1. 둘이 같이 모으고 같이 써요.
 create or replace function public.hm_coins(p_code text)
 returns int
 language sql
@@ -230,7 +228,6 @@ begin
     'notes', case when v_me is null then null else jsonb_build_object(
       'pink', case when c.pink_note is null then null else jsonb_build_object('text', c.pink_note, 't', hm_ms(c.pink_note_at)) end,
       'blue', case when c.blue_note is null then null else jsonb_build_object('text', c.blue_note, 't', hm_ms(c.blue_note_at)) end) end,
-    -- 짝꿍의 답은 내가 같은 날 봉투에 답을 넣었을 때만 내용을 보내요
     'answers', coalesce((
       select jsonb_agg(jsonb_build_object(
         'qday', to_char(a.qday, 'YYYY-MM-DD'), 'seat', a.seat, 'qid', a.qid, 't', hm_ms(a.created_at),
@@ -262,7 +259,6 @@ begin
         'day', to_char(n.day, 'YYYY-MM-DD'), 'yearly', n.yearly) order by n.day)
       from hm_annivs n where n.code = p_code
     ), '[]'::jsonb),
-    -- 느린 편지는 여는 날 전까지 쓴 사람에게도 내용을 보내지 않아요
     'capsules', case when v_me is null then '[]'::jsonb else coalesce((
       select jsonb_agg(jsonb_build_object('id', x.id, 'seat', x.seat, 'open', to_char(x.open_on, 'YYYY-MM-DD'),
         't', hm_ms(x.created_at), 'body', case when x.open_on <= hm_today() then x.body end) order by x.open_on)

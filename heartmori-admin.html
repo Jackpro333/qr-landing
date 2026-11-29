@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>하트모리 관리자</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="heartmori-shop-core.js"></script>
+<style>
+:root{--bg:#f6ecd6;--pkc:#fde5eb;--pkd:#e0607e;--blc:#e4edfb;--bld:#4f7fcc;--red:#e0485a;--brown:#3b2a24;--y:#fff1c9;--yd:#e9c76a;--gr:#e3f4ea;--grd:#2f8a5f;
+ --app:#fffaf3;--ink:#3d2b24;--soft:#8a7a70;--line:#efdccf;--hand:"Gaegu","Nanum Pen Script",cursive;--sans:"Noto Sans KR",system-ui,-apple-system,sans-serif}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html{background:var(--bg)}
+body{margin:0;color:var(--ink);font:15px/1.55 var(--sans);word-break:keep-all}
+button,select{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid var(--bld);outline-offset:2px}
+.ln{stroke:#4a3832;stroke-width:2.2px;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+.o{fill:none}
+.art{display:block;width:100%;height:auto;overflow:visible}
+.wrap{max-width:1180px;margin:0 auto;min-height:100dvh;background:var(--app);box-shadow:0 0 60px -20px rgba(60,30,20,.3);display:flex;flex-direction:column}
+.modebar{background:var(--y);border-bottom:2px dashed var(--yd);font-size:12px;padding:6px 14px;text-align:center}
+.top{display:flex;align-items:center;gap:10px;padding:14px 22px;border-bottom:2px solid var(--line);flex-wrap:wrap}
+.brand{font:700 26px var(--hand);margin:0;display:flex;align-items:center;gap:8px;text-decoration:none}
+.brand svg{width:40px}
+.top .sp{flex:1}
+.top .me{font-size:12px;color:var(--soft)}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700;white-space:nowrap}
+.chip.dk{background:var(--brown);color:#fff}.chip.p{background:var(--pkc);color:#c34a68}.chip.b{background:var(--blc);color:#3d6bb5}.chip.g{background:#efe6da;color:#7d6a60}.chip.y{background:var(--y);color:#8a6a12}.chip.x{background:#ececec;color:#7a7a7a}.chip.ok{background:var(--gr);color:var(--grd)}
+.body{display:grid;grid-template-columns:200px 1fr;flex:1}
+.side{border-right:2px solid var(--line);padding:16px 12px;display:grid;align-content:start;gap:4px}
+.side a{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border-radius:14px;text-decoration:none;font-weight:700;font-size:14px}
+.side a:hover{background:#f7eee6}
+.side a.on{background:var(--brown);color:#fff}
+.side a b{background:#d9577a;color:#fff;border-radius:999px;font-size:11px;min-width:20px;height:20px;display:grid;place-items:center;padding:0 6px}
+.side .div{height:2px;background:var(--line);margin:10px 4px}
+.side .ext{font-weight:500;font-size:13px;color:var(--soft)}
+main{padding:22px 24px 60px;display:grid;gap:18px;align-content:start}
+.h1{font:700 32px/1 var(--hand);margin:0}
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.hrow .r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{border:2px solid var(--brown);background:#fff;border-radius:999px;min-height:40px;padding:0 15px;font-weight:700;font-size:13px;display:inline-flex;align-items:center;justify-content:center;gap:6px;text-decoration:none;white-space:nowrap}
+.btn.dk{background:var(--brown);color:#fff}
+.btn.p{background:#d9577a;border-color:#d9577a;color:#fff}
+.btn.b{background:var(--bld);border-color:var(--bld);color:#fff}
+.btn.red{border-color:var(--red);color:var(--red)}
+.btn.sm{min-height:32px;padding:0 11px;font-size:12px}
+.btn:disabled{opacity:.4;cursor:default}
+.lk{border:0;background:none;padding:0;text-decoration:underline;color:var(--soft);font-size:13px}
+.box{background:#fff;border:2px solid var(--line);border-radius:22px;padding:16px 18px}
+.box h3{font:700 22px var(--hand);margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+.box h3 small{font:500 12px var(--sans);color:var(--soft)}
+.box h3 .chip,.box h3 .btn{font-family:var(--sans)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.kpi{background:#fff;border:2px solid var(--line);border-radius:20px;padding:14px 16px;display:grid;gap:2px}
+.kpi span{font-size:12px;color:var(--soft);font-weight:700}
+.kpi b{font-size:24px;letter-spacing:-.01em}
+.kpi small{font-size:12px;color:var(--soft)}
+.kpi.p{background:var(--pkc);border-color:#f6cdd8}
+.todo{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
+.todo a{display:grid;gap:2px;text-decoration:none;border-radius:20px;padding:14px 16px;border:2px dashed var(--line);background:#fff}
+.todo a:hover{border-color:var(--brown)}
+.todo a b{font:700 30px/1 var(--hand)}
+.todo a span{font-size:13px;font-weight:700}
+.todo a small{font-size:12px;color:var(--soft)}
+.todo a.hot{border-style:solid;border-color:#f2a7b8;background:#fff6f8}
+.cols{display:grid;grid-template-columns:1.6fr 1fr;gap:14px}
+.chart svg{width:100%;height:auto;display:block}
+.chart .bar{fill:#f7a9bb}
+.chart .bar:hover{fill:#d9577a}
+.chart .bar.today{fill:#d9577a}
+.chart text{font:11px var(--sans);fill:#8a7a70}
+.chart .v{font-weight:700;fill:#3d2b24}
+.rank{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.rank li{display:grid;grid-template-columns:24px 40px 1fr auto;gap:10px;align-items:center;font-size:13px}
+.rank i{font:700 18px var(--hand);font-style:normal;text-align:center}
+.rank .th{border-radius:10px;padding:2px}
+.rank small{display:block;color:var(--soft);font-size:11px}
+.stlist{display:flex;flex-wrap:wrap;gap:8px}
+.stlist a{text-decoration:none}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.tile{border-radius:16px;padding:10px 12px;background:#fbf6f1;display:grid}
+.tile b{font-size:20px}
+.tile span{font-size:12px;color:var(--soft)}
+.filters{display:flex;gap:6px;flex-wrap:wrap}
+.filters button{border:2px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:700;display:inline-flex;gap:6px;align-items:center}
+.filters button.on{background:var(--brown);border-color:var(--brown);color:#fff}
+.filters button i{font-style:normal;font-size:11px;opacity:.75}
+.search{display:flex;gap:8px;align-items:center}
+input,textarea,select{font:15px var(--sans);width:100%;border:2px solid #f0d7de;border-radius:12px;padding:9px 12px;background:#fff;color:var(--ink)}
+textarea{resize:vertical}
+.search input{min-width:240px}
+label.f{display:grid;gap:4px;font-size:12px;font-weight:700;color:var(--soft);align-content:start}
+label.f small{font-weight:500;color:#a3958c}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:#d9577a}
+.fgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.fgrid .w{grid-column:1/-1}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+th{text-align:left;font-size:12px;color:var(--soft);font-weight:700;padding:8px 10px;border-bottom:2px solid var(--line);white-space:nowrap}
+td{padding:10px;border-bottom:1px solid #f3e7de;vertical-align:middle}
+tr.row{cursor:pointer}
+tr.row:hover td{background:#fdf7f2}
+tr.row.req td:first-child{box-shadow:inset 4px 0 0 #f2a7b8}
+td .mono,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+td small{display:block;color:var(--soft);font-size:11px}
+.num{text-align:right;white-space:nowrap}
+.empty{padding:40px 10px;text-align:center;color:var(--soft)}
+.more{display:flex;justify-content:center;padding-top:12px}
+.drawer{position:fixed;inset:0;z-index:40}
+.drawer .bd,.modal .bd{position:absolute;inset:0;background:rgba(40,25,20,.4);animation:fi .2s}
+.drawer .pn{position:absolute;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--app);overflow:auto;padding:18px 20px 40px;display:grid;gap:12px;align-content:start;animation:sl .25s cubic-bezier(.2,.8,.3,1);box-shadow:-20px 0 40px -20px rgba(40,25,20,.4)}
+@keyframes sl{from{transform:translateX(40px);opacity:0}}
+@keyframes fi{from{opacity:0}}
+.dh{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.dh h2{font:700 26px/1.1 var(--hand);margin:0}
+.xb{width:38px;height:38px;border-radius:50%;border:0;background:#f4eee9;font-size:16px;flex:none}
+.alert{border-radius:16px;padding:10px 12px;font-size:13px;display:grid;gap:8px}
+.alert.y{background:var(--y)}.alert.r{background:#fff0f2;color:#a3364a}.alert.b{background:var(--blc)}.alert.g{background:var(--gr);color:#1f6a46}
+.alert .r{display:flex;gap:6px;flex-wrap:wrap}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0;font-size:13px}
+.kv dt{color:var(--soft)}.kv dd{margin:0;overflow-wrap:anywhere}
+.items{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.items li{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;font-size:13px}
+.items .th{border-radius:10px;padding:2px}
+.sum{display:grid;gap:3px;font-size:13px;border-top:2px dashed var(--line);margin-top:8px;padding-top:8px}
+.sum div{display:flex;justify-content:space-between}
+.sum .t{font-weight:700;font-size:15px}
+.qrwrap{display:grid;grid-template-columns:150px 1fr;gap:14px;align-items:center}
+.qrwrap .q{background:#fff;border:2px solid var(--line);border-radius:14px;padding:6px}
+.qrwrap .q svg{display:block;width:100%;height:auto}
+.inl{display:flex;gap:8px;align-items:end}
+.inl>*{flex:1}
+.inl>.btn{flex:none}
+.tl{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px dashed var(--line);display:grid;gap:8px;font-size:13px}
+.tl li{position:relative}
+.tl li::before{content:"";position:absolute;left:-21px;top:5px;width:12px;height:12px;border-radius:50%;background:#f7a9bb;border:2px solid var(--brown)}
+.tl small{display:block;color:var(--soft);font-size:11px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.pcard{background:#fff;border:2px solid var(--line);border-radius:20px;padding:10px;display:grid;gap:6px;text-align:left}
+.pcard:hover{border-color:var(--brown)}
+.pcard .pa{border-radius:14px;padding:8px 16px;position:relative}
+.pcard .pa .chip{position:absolute;top:8px;left:8px}
+.pcard b{font-size:14px}
+.pcard .meta{display:flex;flex-wrap:wrap;gap:4px;font-size:12px;color:var(--soft)}
+.pcard.off{opacity:.55}
+.modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:16px}
+.modal .pn{position:relative;width:min(640px,100%);max-height:calc(100dvh - 32px);overflow:auto;background:var(--app);border-radius:24px;padding:20px 22px;display:grid;gap:14px;animation:pop .2s}
+.modal .pn.sm{width:min(420px,100%)}
+@keyframes pop{from{transform:scale(.97);opacity:0}}
+.arts{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.arts button{border:2px solid var(--line);border-radius:12px;padding:4px;background:#fff}
+.arts button.on{border-color:var(--brown);box-shadow:inset 0 0 0 1px var(--brown)}
+.ped{display:grid;grid-template-columns:1fr 200px;gap:16px}
+.prev{display:grid;gap:6px;align-content:start}
+#pprev{display:grid;gap:4px}
+.prev .pa{border-radius:16px;padding:8px 14px}
+.prev .chip{justify-self:start}
+.err{color:var(--red);font-size:13px;font-weight:700;min-height:18px;margin:0}
+.ok{color:var(--grd)}
+.check{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:14px}
+.check li{display:flex;gap:10px;align-items:flex-start}
+.check i{font-style:normal;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;flex:none;margin-top:1px}
+.check i.y{background:var(--gr);color:var(--grd)}.check i.n{background:#fff0f2;color:var(--red)}.check i.w{background:#f4eee9;color:var(--soft)}
+.check small{display:block;color:var(--soft);font-size:12px}
+.guide{font-size:13px;color:#5f4d45;line-height:1.7}
+.guide ol{margin:0;padding-left:18px;display:grid;gap:6px}
+.guide code{background:#f4eee9;border-radius:6px;padding:1px 6px;font-size:12px}
+.login{min-height:100dvh;display:grid;place-items:center;padding:20px}
+.login .card{width:min(400px,100%);background:var(--app);border-radius:28px;padding:26px 24px;display:grid;gap:12px;box-shadow:0 20px 60px -30px rgba(60,30,20,.5)}
+.login .art{max-width:220px;margin:0 auto}
+.login h1{font:700 32px var(--hand);margin:0;text-align:center}
+.login p{margin:0;text-align:center;color:var(--soft);font-size:13px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);background:var(--brown);color:#fff;border-radius:999px;padding:10px 18px;font-size:14px;font-weight:700;opacity:0;pointer-events:none;transition:.25s;z-index:70;max-width:calc(100% - 32px)}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+.toast.bad{background:var(--red)}
+.loading{padding:60px 0;text-align:center;color:var(--soft)}
+.dots{display:inline-flex;gap:6px}
+.dots i{width:8px;height:8px;border-radius:50%;background:#f09ab0;animation:dt 1.2s infinite}
+.dots i:nth-child(2){animation-delay:.2s}.dots i:nth-child(3){animation-delay:.4s}
+@keyframes dt{40%{transform:translateY(-6px);opacity:.5}}
+@media (max-width:900px){
+ .body{grid-template-columns:1fr}
+ .side{border-right:0;border-bottom:2px solid var(--line);display:flex;overflow-x:auto;padding:8px 12px;gap:6px}
+ .side a{flex:none;padding:8px 12px}
+ .side .div,.side .ext{display:none}
+ .kpis,.todo{grid-template-columns:repeat(2,1fr)}
+ .cols{grid-template-columns:1fr}
+ main{padding:16px 14px 60px}
+ .ped{grid-template-columns:1fr}
+ .search input{min-width:0}
+}
+@media (max-width:640px){
+ .top{padding:12px 14px}
+ .fgrid{grid-template-columns:1fr}
+ table.resp thead{display:none}
+ table.resp tr{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:10px 4px;border-bottom:1px solid #f3e7de}
+ table.resp td{border:0;padding:0}
+ table.resp td.hide-m{display:none}
+ .qrwrap{grid-template-columns:110px 1fr}
+ .arts{grid-template-columns:repeat(3,1fr)}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="root"><div class="loading"><div class="dots"><i></i><i></i><i></i></div></div></div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+(() => {
+const { CONFIG, esc, won, ymd, when, day, digits, phoneFmt, LS, STATUS, CARRIERS, trackUrl, ARTS, errText, artSVG, mini, heart, CRAYON, Demo, Live, siteUrl } = HM;
+document.body.insertAdjacentHTML("afterbegin", CRAYON);
+const QS = new URLSearchParams(location.search);
+const DEMO = QS.has("demo");
+const client = !DEMO && window.supabase ? window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY) : null;
+const API = client ? Live(client) : Demo;
+const $ = id => document.getElementById(id);
+const root = $("root");
+const A = { me: null, dash: null, ord: { status: "todo", q: "", rows: [], total: 0 }, products: null, coupons: null, cp: { q: "", rows: [], total: 0 }, settings: null, ping: null, open: null };
+const TABS = [["dash", "대시보드"], ["orders", "주문"], ["products", "상품"], ["coupons", "쿠폰"], ["couples", "커플"], ["settings", "설정"]];
+const FILTERS = [["todo", "처리할 주문"], ["waiting", "입금 대기"], ["newcode", "새 QR 필요"], ["cancel_req", "취소 요청"], ["paid", "결제 완료"], ["making", "제작 중"], ["shipped", "배송 중"], ["delivered", "배송 완료"], ["pending", "결제 대기"], ["canceled", "취소"], ["failed", "실패"], ["all", "전체"]];
+const diaryUrl = code => siteUrl(CONFIG.DIARY) + "?c=" + encodeURIComponent(code);
+const logo = () => `<svg viewBox="0 0 120 90" aria-hidden="true"><g filter="url(#crayon)">${mini(42, 54, .5, "pink", "closed")}${mini(78, 54, .5, "blue", "closed")}</g></svg>`;
+const stChip = s => `<span class="chip ${STATUS[s]?.c === "x" ? "x" : STATUS[s]?.c || "g"}">${esc(STATUS[s]?.t || s)}</span>`;
+
+let toastT;
+function toast(m, bad) { const t = $("toast"); t.textContent = m; t.className = "toast on" + (bad ? " bad" : ""); clearTimeout(toastT); toastT = setTimeout(() => t.className = "toast", 2600); }
+const fail = e => toast(errText(e), true);
+function copy(text, label) { (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(() => toast((label || "복사") + "했어요"), () => prompt("복사해서 쓰세요", text)); }
+function download(name, blob) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+
+function modal(html, cls = "") {
+  closeModal();
+  const m = document.createElement("div");
+  m.className = "modal"; m.id = "modal";
+  m.innerHTML = `<div class="bd" data-act="mclose"></div><div class="pn ${cls}" role="dialog" aria-modal="true">${html}</div>`;
+  document.body.appendChild(m);
+  setTimeout(() => (m.querySelector("[autofocus]") || m.querySelector("input,button"))?.focus(), 30);
+  return m;
+}
+function closeModal() { $("modal")?.remove(); }
+function ask({ title, body = "", ok = "확인", danger = false, input = null }) {
+  return new Promise(res => {
+    const m = modal(`<h2 class="h1" style="font-size:26px">${esc(title)}</h2>${body ? `<p style="margin:0;font-size:14px;color:#5f4d45">${body}</p>` : ""}
+      ${input ? `<label class="f">${esc(input.label || "")}<input id="askin" placeholder="${esc(input.placeholder || "")}" autofocus></label>` : ""}
+      <p class="err" id="askerr"></p><div class="acts" style="justify-content:flex-end"><button class="btn" data-x="no">그만두기</button><button class="btn ${danger ? "p" : "dk"}" data-x="ok" ${input ? "" : "autofocus"}>${esc(ok)}</button></div>`, "sm");
+    m.addEventListener("click", e => {
+      const x = e.target.closest("[data-x]")?.dataset.x;
+      if (e.target.dataset.act === "mclose" || x === "no") { closeModal(); res(false); }
+      if (x === "ok") {
+        const v = input ? $("askin").value.trim() : true;
+        if (input && input.must && v !== input.must) { $("askerr").textContent = `"${input.must}"를 똑같이 적어 주세요`; return; }
+        closeModal(); res(v === "" && input ? " " : v);
+      }
+    });
+    m.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "askin") m.querySelector("[data-x=ok]").click(); });
+  });
+}
+
+function qrSvg(text, color = "#3b2a24") {
+  const q = window.qrcode(0, "M");
+  q.addData(text); q.make();
+  const n = q.getModuleCount(), m = 4;
+  let d = "";
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (q.isDark(r, c)) d += `M${c + m},${r + m}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${n + m * 2} ${n + m * 2}" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="#fff"/><path d="${d}" fill="${color}"/></svg>`;
+}
+function qrPng(text, name) {
+  const svg = qrSvg(text, "#000"), img = new Image(), size = 1200;
+  img.onload = () => {
+    const c = document.createElement("canvas"); c.width = c.height = size;
+    const g = c.getContext("2d"); g.imageSmoothingEnabled = false; g.drawImage(img, 0, 0, size, size);
+    c.toBlob(b => download(name, b), "image/png");
+  };
+  img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+
+function route() { const h = location.hash.replace(/^#\/?/, ""); return TABS.some(t => t[0] === h) ? h : "dash"; }
+function shell(inner) {
+  const r = route(), todo = A.dash ? A.dash.todo.ship + A.dash.todo.deposit + A.dash.todo.cancel : 0;
+  return `${API.mode === "demo" ? `<div class="modebar">데모 관리자예요 · 이 브라우저에만 저장되고 실제 주문과 상관없어요 <button class="lk" data-act="demoreset">데모 데이터 처음으로</button></div>` : ""}
+  <div class="wrap"><header class="top"><a class="brand" href="#/dash">${logo()}하트모리 관리자</a>${API.mode === "demo" ? `<span class="chip y">데모</span>` : `<span class="chip ok">실서비스</span>`}<span class="sp"></span>
+    <span class="me">${esc(A.me?.email || "")}</span>${client ? `<button class="btn sm" data-act="logout">로그아웃</button>` : ""}</header>
+  <div class="body"><nav class="side" aria-label="관리 메뉴">${TABS.map(([k, t]) => `<a href="#/${k}" class="${r === k ? "on" : ""}" ${r === k ? 'aria-current="page"' : ""}>${t}${k === "orders" && todo ? `<b>${todo}</b>` : ""}</a>`).join("")}
+    <div class="div"></div><a class="ext" href="${CONFIG.SHOP}${DEMO ? "?demo" : ""}" target="_blank" rel="noopener">상점 보기 ↗</a><a class="ext" href="${CONFIG.DIARY}${DEMO ? "?demo" : ""}" target="_blank" rel="noopener">일기 보기 ↗</a></nav>
+  <main id="main">${inner}</main></div></div>`;
+}
+const loadingV = () => `<div class="loading"><div class="dots"><i></i><i></i><i></i></div></div>`;
+async function render() {
+  const r = route();
+  root.innerHTML = shell(loadingV());
+  try {
+    if (r === "dash") { A.dash = await API.dashboard(); root.innerHTML = shell(vDash()); }
+    else if (r === "orders") { await loadOrders(true); root.innerHTML = shell(vOrders()); if (!A.dash) API.dashboard().then(d => { A.dash = d; if (route() === "orders") { $("filters").innerHTML = filtersH(); } }).catch(() => {}); }
+    else if (r === "products") { A.products = await API.products(); root.innerHTML = shell(vProducts()); }
+    else if (r === "coupons") { A.coupons = await API.coupons(); root.innerHTML = shell(vCoupons()); }
+    else if (r === "couples") { await loadCouples(true); root.innerHTML = shell(vCouples()); }
+    else if (r === "settings") { A.settings = await API.settings(); root.innerHTML = shell(vSettings()); runPing(); }
+  } catch (e) {
+    root.innerHTML = shell(`<div class="box"><h3>불러오지 못했어요</h3><p>${esc(errText(e))}</p><button class="btn" data-act="reload">다시 시도</button></div>`);
+  }
+}
+
+function vDash() {
+  const d = A.dash, s = d.sales, t = d.todo, c = d.couples;
+  const max = Math.max(1, ...d.daily.map(x => x.amount));
+  const W = 640, H = 200, bw = W / d.daily.length;
+  const bars = d.daily.map((x, i) => {
+    const h = Math.round((x.amount / max) * (H - 50)), X = i * bw + 6, Y = H - 24 - h, isT = x.day === d.today;
+    return `<g><title>${x.day} · ${won(x.amount)} · ${x.count}건</title><rect class="bar${isT ? " today" : ""}" x="${X}" y="${Y}" width="${bw - 12}" height="${Math.max(h, 2)}" rx="6"/>${x.amount ? `<text class="v" x="${X + (bw - 12) / 2}" y="${Y - 6}" text-anchor="middle">${x.amount >= 10000 ? Math.round(x.amount / 1000) / 10 + "만" : (x.amount / 1000).toFixed(1) + "천"}</text>` : ""}<text x="${X + (bw - 12) / 2}" y="${H - 6}" text-anchor="middle">${Number(x.day.slice(5, 7))}/${Number(x.day.slice(8))}</text></g>`;
+  }).join("");
+  const counts = Object.entries(d.counts || {}).sort((a, b) => Object.keys(STATUS).indexOf(a[0]) - Object.keys(STATUS).indexOf(b[0]));
+  return `<div class="hrow"><h1 class="h1">오늘의 하트모리</h1><div class="r"><span class="chip g">${esc(d.today)}</span><button class="btn sm" data-act="reload">새로 고침</button></div></div>
+  <div class="kpis"><div class="kpi p"><span>오늘 매출</span><b>${won(s.today)}</b></div><div class="kpi"><span>최근 7일</span><b>${won(s.d7)}</b></div><div class="kpi"><span>최근 30일</span><b>${won(s.d30)}</b><small>${s.orders30}건 · 객단가 ${won(s.orders30 ? Math.round(s.d30 / s.orders30) : 0)}</small></div><div class="kpi"><span>누적 매출</span><b>${won(s.all)}</b></div></div>
+  <div class="todo"><a href="#/orders" data-f="todo" class="${t.ship ? "hot" : ""}"><b>${t.ship}</b><span>만들고 보낼 주문</span><small>결제 완료 · 제작 중</small></a>
+    <a href="#/orders" data-f="waiting" class="${t.deposit ? "hot" : ""}"><b>${t.deposit}</b><span>입금 확인</span><small>무통장 · 가상계좌</small></a>
+    <a href="#/orders" data-f="cancel_req" class="${t.cancel ? "hot" : ""}"><b>${t.cancel}</b><span>취소 요청</span><small>구매자가 요청했어요</small></a>
+    <a href="#/orders" data-f="newcode" class="${t.newcode ? "hot" : ""}"><b>${t.newcode}</b><span>새 QR 발급</span><small>코드를 만들어 새겨야 해요</small></a></div>
+  <div class="cols"><div class="box chart"><h3>최근 14일 매출 <small>결제 완료 기준</small></h3><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 14일 매출 막대그래프">${bars}</svg></div>
+    <div class="box"><h3>인기 상품 <small>30일</small></h3>${d.top.length ? `<ol class="rank">${d.top.map((p, i) => `<li><i>${i + 1}</i><div class="th" style="background:${(ARTS[(A.products || []).find(x => x.id === p.id)?.art] || ARTS.keyring).bg}">${artSVG((A.products || []).find(x => x.id === p.id)?.art || "gift")}</div><div><b>${esc(p.name)}</b><small>${won(p.amount)}</small></div><b>${p.qty}개</b></li>`).join("")}</ol>` : `<p class="empty">아직 판매 기록이 없어요</p>`}</div></div>
+  <div class="cols"><div class="box"><h3>주문 상태</h3><div class="stlist">${counts.map(([k, n]) => `<a href="#/orders" data-f="${k}">${stChip(k)} <b style="font-size:13px">${n}</b></a>`).join("") || `<p class="empty">주문이 아직 없어요</p>`}</div></div>
+    <div class="box"><h3>하트모리 커플 <small><a href="#/couples">전체 보기</a></small></h3><div class="tiles">
+      <div class="tile"><b>${c.total}</b><span>전체 코드</span></div><div class="tile"><b>${c.paired}</b><span>둘 다 연결</span></div><div class="tile"><b>${c.diaries}</b><span>일기 시작</span></div>
+      <div class="tile"><b>${c.active7}</b><span>7일 안에 활동</span></div><div class="tile"><b>${c.new7}</b><span>이번 주 새 코드</span></div><div class="tile"><b>${c.answers_today}</b><span>오늘 봉투 답</span></div><div class="tile"><b>${c.entries}</b><span>전체 추억</span></div></div></div></div>`;
+}
+
+async function loadOrders(reset) {
+  const o = A.ord;
+  const r = await API.orders(o.status, o.q, 50, reset ? 0 : o.rows.length);
+  o.total = r.total;
+  o.rows = reset ? r.rows : o.rows.concat(r.rows);
+}
+function filtersH() {
+  const c = A.dash?.counts || {}, t = A.dash?.todo || {};
+  const n = k => k === "todo" ? t.ship : k === "waiting" ? c.waiting : k === "newcode" ? t.newcode : k === "cancel_req" ? t.cancel : k === "all" ? null : c[k];
+  return FILTERS.map(([k, l]) => `<button data-act="filter" data-f="${k}" class="${A.ord.status === k ? "on" : ""}">${l}${n(k) ? `<i>${n(k)}</i>` : ""}</button>`).join("");
+}
+function orderRow(o) {
+  const qty = o.items.reduce((a, b) => a + b.qty, 0);
+  return `<tr class="row${o.cancel_req && ["paid", "making"].includes(o.status) ? " req" : ""}" data-act="order" data-id="${esc(o.id)}" tabindex="0">
+    <td><span class="mono">${esc(o.no)}</span><small>${when(o.created)}</small></td>
+    <td><b>${esc(o.buyer.name)}</b><small>${esc(phoneFmt(o.buyer.phone))}</small></td>
+    <td class="hide-m">${esc(o.name)}<small>${qty}개${o.couple ? " · " + esc(o.couple) : o.code_new ? " · 새 QR" : ""}</small></td>
+    <td class="num"><b>${won(o.amount)}</b><small>${o.pay === "bank" ? "무통장" : esc(o.method || "토스")}</small></td>
+    <td>${stChip(o.status)}${o.cancel_req && ["paid", "making"].includes(o.status) ? ` <span class="chip p">취소 요청</span>` : ""}${o.code_new && !o.couple && ["paid", "making"].includes(o.status) ? ` <span class="chip y">새 QR</span>` : ""}</td></tr>`;
+}
+function vOrders() {
+  const o = A.ord;
+  return `<div class="hrow"><h1 class="h1">주문</h1><div class="r"><form class="search" id="osearch"><input name="q" type="search" value="${esc(o.q)}" placeholder="주문번호, 이름, 전화, 일기 코드, 송장" aria-label="주문 검색"><button class="btn sm" type="submit">찾기</button></form>
+    <button class="btn sm" data-act="csv">CSV 내려받기</button><button class="btn sm" data-act="reload">새로 고침</button></div></div>
+  <div class="filters" id="filters">${filtersH()}</div>
+  <div class="box" style="padding:6px 8px">${o.rows.length ? `<table class="resp"><thead><tr><th>주문</th><th>주문자</th><th class="hide-m">상품</th><th class="num">금액</th><th>상태</th></tr></thead><tbody id="orows">${o.rows.map(orderRow).join("")}</tbody></table>
+    ${o.rows.length < o.total ? `<div class="more"><button class="btn sm" data-act="omore">더 보기 (${o.rows.length}/${o.total})</button></div>` : `<p class="empty" style="padding:12px">${o.total}건</p>`}` : `<p class="empty">${o.q ? "찾는 주문이 없어요" : "이 상태의 주문이 없어요"}</p>`}</div>`;
+}
+
+function nextActs(o) {
+  const b = [];
+  if (o.status === "waiting" && o.pay === "bank") b.push(`<button class="btn p" data-act="ost" data-to="paid" data-note="입금 확인">입금 확인했어요</button>`);
+  if (o.status === "paid") b.push(`<button class="btn p" data-act="ost" data-to="making">제작 시작</button>`);
+  if (o.status === "making") b.push(`<button class="btn p" data-act="ship">송장 저장하고 배송 시작</button>`, `<button class="btn sm" data-act="ost" data-to="paid">제작 전으로</button>`);
+  if (o.status === "paid") b.push(`<button class="btn" data-act="ship">바로 배송 시작</button>`);
+  if (o.status === "shipped") b.push(`<button class="btn p" data-act="ost" data-to="delivered">배송 완료</button>`, `<button class="btn sm" data-act="ost" data-to="making">배송 전으로</button>`);
+  if (o.status === "delivered") b.push(`<button class="btn sm" data-act="ost" data-to="shipped">배송 중으로 되돌리기</button>`);
+  if (o.pay === "toss" && o.payment_key && ["paid", "making", "shipped", "delivered", "waiting"].includes(o.status)) b.push(`<button class="btn red" data-act="refund">결제 취소 · 환불</button>`);
+  if (o.pay === "bank" && ["waiting", "paid", "making"].includes(o.status)) b.push(`<button class="btn red" data-act="ost" data-to="canceled" data-ask="1">주문 취소</button>`);
+  if (["pending", "failed"].includes(o.status) || (o.status === "waiting" && o.pay === "toss" && !o.payment_key)) b.push(`<button class="btn red" data-act="ost" data-to="canceled" data-ask="1">주문 정리(취소)</button>`);
+  return b.join("");
+}
+function vDrawer(o) {
+  const hasQR = o.items.some(i => i.qr);
+  const t = trackUrl(o.carrier, o.tracking);
+  const addr = `${o.ship.name} / ${phoneFmt(o.ship.phone)} / (${o.ship.zip}) ${o.ship.addr1} ${o.ship.addr2}`.trim();
+  return `<div class="dh"><div><h2>${esc(o.name)}</h2><p style="margin:4px 0 0;font-size:13px"><span class="mono">${esc(o.no)}</span> <button class="lk" data-act="copy" data-t="${esc(o.no)}">복사</button> · ${when(o.created)}</p></div><button class="xb" data-act="dclose" aria-label="닫기">✕</button></div>
+  <div class="acts">${stChip(o.status)}${o.pay === "bank" ? `<span class="chip b">무통장${o.depositor ? " · " + esc(o.depositor) : ""}</span>` : `<span class="chip b">${esc(o.method || "토스페이먼츠")}</span>`}${o.coupon ? `<span class="chip g">쿠폰 ${esc(o.coupon)}</span>` : ""}</div>
+  ${o.cancel_req && ["paid", "making"].includes(o.status) ? `<div class="alert y"><b>구매자가 취소를 요청했어요</b><span>“${esc(o.cancel_req)}”</span><div class="r">${o.pay === "toss" ? `<button class="btn sm p" data-act="refund">환불하고 취소</button>` : `<button class="btn sm p" data-act="ost" data-to="canceled" data-ask="1">취소 처리</button>`}<button class="btn sm" data-act="reqno">요청 반려</button></div></div>` : ""}
+  ${o.status === "failed" && o.fail_reason ? `<div class="alert r">결제 실패 · ${esc(o.fail_reason)}</div>` : ""}
+  ${o.status === "canceled" ? `<div class="alert r">취소 · ${esc(o.cancel_reason || "")} ${o.canceled ? "· " + when(o.canceled) : ""}</div>` : ""}
+  ${o.status === "waiting" ? `<div class="alert b">${o.pay === "bank" ? `<b>${won(o.amount)}</b> · 입금자 <b>${esc(o.depositor)}</b>${o.bank_due ? ` · ${esc(o.bank_due)}까지` : ""}` : `가상계좌 입금 대기${o.vbank?.account ? ` · ${esc(o.vbank.account)}` : ""}`}</div>` : ""}
+  <div class="acts">${nextActs(o)}</div>
+  ${["paid", "making", "shipped", "delivered"].includes(o.status) ? `<div class="box"><h3>배송</h3><div class="inl"><label class="f">택배사<select id="carrier"><option value="">고르기</option>${CARRIERS.map(c => `<option ${o.carrier === c ? "selected" : ""}>${c}</option>`).join("")}</select></label><label class="f">송장번호<input id="tracking" inputmode="numeric" value="${esc(o.tracking || "")}"></label><button class="btn" data-act="track">저장</button></div>${t ? `<p style="margin:8px 0 0;font-size:13px"><a href="${t}" target="_blank" rel="noopener">배송 조회 ↗</a>${o.shipped ? ` · 보낸 날 ${when(o.shipped)}` : ""}</p>` : ""}</div>` : ""}
+  ${hasQR ? `<div class="box"><h3>새길 QR ${o.code_new && !o.couple ? `<span class="chip y">새 코드 필요</span>` : ""}</h3>
+    ${o.couple ? `<div class="qrwrap"><div class="q">${qrSvg(diaryUrl(o.couple))}</div><div style="display:grid;gap:8px"><span class="mono" style="font-size:13px;overflow-wrap:anywhere">${esc(diaryUrl(o.couple))}</span><div class="acts"><button class="btn sm" data-act="qrpng" data-c="${esc(o.couple)}">PNG</button><button class="btn sm" data-act="qrsvg" data-c="${esc(o.couple)}">SVG</button><button class="btn sm" data-act="copy" data-t="${esc(diaryUrl(o.couple))}">주소 복사</button><a class="btn sm" href="${CONFIG.DIARY}?c=${encodeURIComponent(o.couple)}${DEMO ? "&demo" : ""}" target="_blank" rel="noopener">열기</a></div>${o.code_new ? `<small style="color:var(--soft)">구매자가 새 QR을 골랐어요. 받은 둘이 찍으면 이 코드로 일기가 시작돼요.</small>` : ""}</div></div>` : `<p style="margin:0 0 8px;font-size:13px">구매자가 <b>새 QR</b>을 골랐어요. 코드를 만들면 QR 이미지를 바로 내려받을 수 있어요.</p>`}
+    <div class="inl" style="margin-top:10px"><label class="f">일기 코드<input id="ccode" value="${esc(o.couple || "")}" placeholder="영문 소문자·숫자 4~16자" autocapitalize="off" spellcheck="false"></label>${!o.couple ? `<button class="btn" data-act="newcode">새 코드 만들기</button>` : ""}<button class="btn" data-act="savecode">저장</button></div>
+    ${o.card ? `<div class="alert y" style="margin-top:10px">카드 문구 · “${esc(o.card)}” <button class="lk" data-act="copy" data-t="${esc(o.card)}">복사</button></div>` : ""}</div>` : ""}
+  <div class="box"><h3>상품과 금액</h3><ul class="items">${o.items.map(i => `<li><div class="th" style="background:${(ARTS[i.art] || ARTS.keyring).bg}">${artSVG(i.art)}</div><div><b>${esc(i.name)}</b><br><small style="color:var(--soft)">${won(i.price)} × ${i.qty}</small></div><b>${won(i.line)}</b></li>`).join("")}</ul>
+    <div class="sum"><div><span>상품</span><span>${won(o.subtotal)}</span></div><div><span>배송비</span><span>${o.ship_fee ? won(o.ship_fee) : "무료"}</span></div>${o.discount ? `<div style="color:var(--red)"><span>할인 ${esc(o.coupon || "")}</span><span>−${won(o.discount)}</span></div>` : ""}<div class="t"><span>결제 금액</span><span>${won(o.amount)}</span></div></div>
+    ${o.receipt || o.payment_key ? `<p style="margin:8px 0 0;font-size:12px;color:var(--soft)">${o.receipt ? `<a href="${esc(o.receipt)}" target="_blank" rel="noopener">영수증 ↗</a> · ` : ""}${o.payment_key ? `paymentKey <span class="mono">${esc(o.payment_key)}</span>` : ""}${o.paid ? ` · 결제 ${when(o.paid)}` : ""}</p>` : ""}</div>
+  <div class="box"><h3>주문자 · 받는 분 <button class="btn sm" data-act="copy" data-t="${esc(addr)}" data-l="배송 정보 복사">배송 정보 복사</button></h3>
+    <dl class="kv"><dt>주문자</dt><dd>${esc(o.buyer.name)} · <a href="tel:${esc(o.buyer.phone)}">${esc(phoneFmt(o.buyer.phone))}</a>${o.buyer.email ? ` · <a href="mailto:${esc(o.buyer.email)}">${esc(o.buyer.email)}</a>` : ""}</dd>
+    <dt>받는 분</dt><dd>${esc(o.ship.name)} · ${esc(phoneFmt(o.ship.phone))}</dd><dt>주소</dt><dd>(${esc(o.ship.zip)}) ${esc(o.ship.addr1)} ${esc(o.ship.addr2)}</dd>${o.ship.memo ? `<dt>메모</dt><dd>${esc(o.ship.memo)}</dd>` : ""}</dl></div>
+  <div class="box"><h3>관리자 메모</h3><textarea id="amemo" rows="3" maxlength="500" placeholder="포장, 연락 기록 등 구매자에게는 보이지 않아요">${esc(o.memo || "")}</textarea><div class="acts" style="margin-top:8px;justify-content:flex-end"><button class="btn sm" data-act="memo">메모 저장</button></div></div>
+  <div class="box"><h3>기록</h3><ul class="tl">${o.logs.slice().reverse().map(l => `<li><b>${esc(STATUS[l.status]?.t || l.status)}</b>${l.note ? ` · ${esc(l.note)}` : ""}<small>${when(l.t)}${l.actor ? " · " + esc(l.actor === "buyer" ? "구매자" : l.actor === "toss" ? "토스페이먼츠" : l.actor) : ""}</small></li>`).join("")}</ul></div>`;
+}
+function openOrder(o) {
+  A.open = o;
+  let d = $("drawer");
+  if (d) { const pn = d.querySelector(".pn"), y = pn.scrollTop; pn.innerHTML = vDrawer(o); pn.scrollTop = y; return; }
+  d = document.createElement("div"); d.className = "drawer"; d.id = "drawer";
+  d.innerHTML = `<div class="bd" data-act="dclose"></div><div class="pn" role="dialog" aria-modal="true" aria-label="주문 상세">${vDrawer(o)}</div>`;
+  document.body.appendChild(d);
+  document.body.style.overflow = "hidden";
+  d.querySelector(".xb").focus();
+}
+function closeOrder() { $("drawer")?.remove(); A.open = null; document.body.style.overflow = ""; }
+async function patchOrder(patch, msg) {
+  const o = A.open;
+  try {
+    const n = await API.orderSet(o.id, patch);
+    const i = A.ord.rows.findIndex(x => x.id === n.id);
+    if (i >= 0) A.ord.rows[i] = n;
+    openOrder(n);
+    if ($("orows")) $("orows").innerHTML = A.ord.rows.map(orderRow).join("");
+    A.dash = null;
+    API.dashboard().then(d => { A.dash = d; if ($("filters")) $("filters").innerHTML = filtersH(); const b = document.querySelector('.side a[href="#/orders"]'); if (b) { const n2 = d.todo.ship + d.todo.deposit + d.todo.cancel; b.innerHTML = "주문" + (n2 ? `<b>${n2}</b>` : ""); } }).catch(() => {});
+    if (msg) toast(msg);
+    return n;
+  } catch (e) { fail(e); return null; }
+}
+
+function csvOf(rows) {
+  const head = ["주문번호", "주문일시", "상태", "결제", "상품", "수량", "결제금액", "주문자", "주문자 연락처", "이메일", "받는 분", "받는 분 연락처", "우편번호", "주소", "상세주소", "배송 메모", "일기 코드", "새 QR", "카드 문구", "택배사", "송장번호", "관리자 메모"];
+  const q = v => { const s = String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const lines = rows.map(o => [o.no, when(o.created), STATUS[o.status]?.t || o.status, o.pay === "bank" ? "무통장" : o.method || "토스", o.items.map(i => `${i.name} x${i.qty}`).join(" / "), o.items.reduce((a, b) => a + b.qty, 0), o.amount, o.buyer.name, phoneFmt(o.buyer.phone), o.buyer.email, o.ship.name, phoneFmt(o.ship.phone), o.ship.zip, o.ship.addr1, o.ship.addr2, o.ship.memo, o.couple || "", o.code_new ? "예" : "", o.card, o.carrier || "", o.tracking || "", o.memo || ""].map(q).join(","));
+  return "﻿" + [head.join(","), ...lines].join("\r\n");
+}
+
+function vProducts() {
+  const L = A.products;
+  return `<div class="hrow"><h1 class="h1">상품</h1><div class="r"><button class="btn p" data-act="pnew">새 상품</button></div></div>
+  <div class="pgrid">${L.map(p => `<button class="pcard${p.active ? "" : " off"}" data-act="pedit" data-id="${esc(p.id)}"><div class="pa" style="background:${(ARTS[p.art] || ARTS.keyring).bg}">${artSVG(p.art)}${p.badge ? `<span class="chip dk">${esc(p.badge)}</span>` : ""}</div>
+    <b>${esc(p.name)}</b><div class="meta"><span>${won(p.price)}</span>${p.list_price ? `<s>${won(p.list_price)}</s>` : ""}</div>
+    <div class="meta">${p.active ? `<span class="chip ok">판매 중</span>` : `<span class="chip x">숨김</span>`}<span class="chip g">재고 ${p.stock == null ? "무제한" : p.stock}</span><span class="chip b">판매 ${p.sold}</span>${p.qr ? `<span class="chip p">QR</span>` : ""}</div></button>`).join("") || `<p class="empty">상품이 없어요</p>`}</div>`;
+}
+function productForm(p) {
+  const n = !p;
+  p = p || { id: "", name: "", summary: "", body: "", price: "", list_price: null, art: "keyring", badge: "", stock: null, max: 10, qr: true, active: true, sort: ((A.products || []).reduce((a, b) => Math.max(a, b.sort), 0) + 10) };
+  const m = modal(`<div class="dh"><h2 class="h1" style="font-size:28px">${n ? "새 상품" : "상품 고치기"}</h2><button class="xb" data-act="mclose" aria-label="닫기">✕</button></div>
+  <form id="pform" class="ped" novalidate><div style="display:grid;gap:12px">
+    <div class="fgrid"><label class="f">상품 ID<input name="id" value="${esc(p.id)}" ${n ? "" : "readonly"} placeholder="qr-keyring" autocapitalize="off"><small>주소와 주문 기록에 쓰여요. 만든 뒤엔 바꿀 수 없어요</small></label>
+    <label class="f">이름<input name="name" value="${esc(p.name)}" maxlength="40" required></label>
+    <label class="f">판매가 (원)<input name="price" type="number" min="100" step="100" value="${esc(p.price)}"></label>
+    <label class="f">정가 (원)<input name="list_price" type="number" min="100" step="100" value="${esc(p.list_price ?? "")}"><small>할인 표시용 · 비워도 돼요</small></label>
+    <label class="f">재고<input name="stock" type="number" min="0" value="${esc(p.stock ?? "")}"><small>비우면 무제한</small></label>
+    <label class="f">한 번에 최대<input name="max" type="number" min="1" max="99" value="${esc(p.max)}"></label>
+    <label class="f">배지<input name="badge" maxlength="8" value="${esc(p.badge)}"><small>8자 · 예: 인기, 신상</small></label>
+    <label class="f">순서<input name="sort" type="number" value="${esc(p.sort)}"><small>작을수록 앞에</small></label>
+    <label class="f w">한 줄 소개<input name="summary" maxlength="80" value="${esc(p.summary)}"></label>
+    <label class="f w">자세한 설명<textarea name="body" rows="4" maxlength="1000">${esc(p.body)}</textarea></label></div>
+    <div class="f" style="display:grid;gap:6px;font-size:12px;font-weight:700;color:var(--soft)">그림<div class="arts">${Object.keys(ARTS).map(k => `<button type="button" data-act="art" data-k="${k}" class="${p.art === k ? "on" : ""}" title="${ARTS[k].n}" aria-label="${ARTS[k].n}">${artSVG(k)}</button>`).join("")}</div></div>
+    <input type="hidden" name="art" value="${esc(p.art)}">
+    <div style="display:flex;gap:16px;flex-wrap:wrap"><label class="chk"><input type="checkbox" name="active" ${p.active ? "checked" : ""}> 상점에 보이기</label><label class="chk"><input type="checkbox" name="qr" ${p.qr ? "checked" : ""}> 우리 QR 새김 상품</label></div>
+    <p class="err" id="perr"></p>
+    <div class="acts" style="justify-content:space-between">${n ? "<span></span>" : `<button type="button" class="btn red" data-act="pdel" data-id="${esc(p.id)}">삭제</button>`}<div class="acts"><button type="button" class="btn" data-act="mclose">그만두기</button><button class="btn dk" type="submit">저장</button></div></div></div>
+  <div class="prev"><span style="font-size:12px;font-weight:700;color:var(--soft)">미리 보기</span><div id="pprev"></div></div></form>`);
+  const f = $("pform");
+  const paint = () => {
+    const v = n2 => f.elements[n2].value;
+    const price = Number(v("price")) || 0, lp = Number(v("list_price")) || 0, off = lp > price && price ? Math.round((1 - price / lp) * 100) : 0;
+    $("pprev").innerHTML = `<div class="pa" style="background:${(ARTS[v("art")] || ARTS.keyring).bg};position:relative">${artSVG(v("art"))}${v("badge") ? `<span class="chip dk" style="position:absolute;top:8px;left:8px">${esc(v("badge"))}</span>` : ""}</div><b style="font-size:14px">${esc(v("name") || "상품 이름")}</b><span style="font-size:12px;color:var(--soft)">${esc(v("summary"))}</span><span>${off ? `<b style="color:var(--red)">${off}%</b> ` : ""}<b>${won(price)}</b> ${off ? `<s style="color:#b5a89f;font-size:12px">${won(lp)}</s>` : ""}</span>`;
+  };
+  paint();
+  f.addEventListener("input", paint);
+  m.addEventListener("click", e => { const b = e.target.closest("[data-act=art]"); if (!b) return; f.elements.art.value = b.dataset.k; m.querySelectorAll(".arts button").forEach(x => x.classList.toggle("on", x === b)); paint(); });
+  f.addEventListener("submit", async e => {
+    e.preventDefault();
+    const v = n2 => f.elements[n2].value.trim();
+    const d = { id: v("id").toLowerCase(), name: v("name"), summary: v("summary"), body: f.elements.body.value, price: Number(v("price")), list_price: v("list_price"), art: v("art"), badge: v("badge"), stock: v("stock"), max: v("max"), sort: v("sort"), active: f.elements.active.checked, qr: f.elements.qr.checked };
+    if (!/^[a-z0-9-]{2,32}$/.test(d.id)) { $("perr").textContent = "상품 ID는 영문 소문자, 숫자, - 로 2~32자예요"; return; }
+    if (!d.name) { $("perr").textContent = "이름을 적어 주세요"; return; }
+    if (!(d.price >= 100)) { $("perr").textContent = "판매가는 100원 이상이에요"; return; }
+    if (n && A.products.some(x => x.id === d.id)) { $("perr").textContent = "이미 있는 상품 ID예요"; return; }
+    try { await API.productSave(d); closeModal(); toast("저장했어요"); render(); } catch (err) { $("perr").textContent = errText(err); }
+  });
+}
+
+function vCoupons() {
+  const L = A.coupons, today = ymd(new Date());
+  return `<div class="hrow"><h1 class="h1">쿠폰</h1><div class="r"><button class="btn p" data-act="cnew">새 쿠폰</button></div></div>
+  <div class="box" style="padding:6px 8px">${L.length ? `<table class="resp"><thead><tr><th>코드</th><th>할인</th><th class="hide-m">조건</th><th>사용</th><th>상태</th></tr></thead><tbody>${L.map(c => {
+    const exp = c.expires && c.expires < today, full = c.max_uses != null && c.used >= c.max_uses;
+    return `<tr class="row" data-act="cedit" data-code="${esc(c.code)}" tabindex="0"><td><b class="mono" style="font-size:13px">${esc(c.code)}</b><small>${esc(c.memo)}</small></td><td><b>${c.kind === "pct" ? c.value + "%" : won(c.value)}</b></td><td class="hide-m">${c.min ? won(c.min) + " 이상" : "조건 없음"}<small>${c.expires ? c.expires + "까지" : "기한 없음"}</small></td><td>${c.used}${c.max_uses != null ? " / " + c.max_uses : ""}</td><td>${!c.active ? `<span class="chip x">꺼짐</span>` : exp ? `<span class="chip x">기간 끝</span>` : full ? `<span class="chip x">소진</span>` : `<span class="chip ok">사용 가능</span>`}</td></tr>`;
+  }).join("")}</tbody></table>` : `<p class="empty">쿠폰이 없어요. 기념일 쿠폰을 만들어 보세요</p>`}</div>`;
+}
+function couponForm(c) {
+  const n = !c;
+  c = c || { code: "", kind: "pct", value: 10, min: 0, max_uses: null, expires: null, active: true, memo: "" };
+  modal(`<div class="dh"><h2 class="h1" style="font-size:28px">${n ? "새 쿠폰" : "쿠폰 고치기"}</h2><button class="xb" data-act="mclose" aria-label="닫기">✕</button></div>
+  <form id="cform" novalidate style="display:grid;gap:12px"><div class="fgrid">
+    <label class="f">코드<input name="code" value="${esc(c.code)}" ${n ? "" : "readonly"} placeholder="LOVE100" style="text-transform:uppercase"><small>영문 대문자 · 숫자 3~20자</small></label>
+    <label class="f">메모<input name="memo" maxlength="40" value="${esc(c.memo)}" placeholder="100일 기념"></label>
+    <label class="f">할인 방식<select name="kind"><option value="pct" ${c.kind === "pct" ? "selected" : ""}>% 할인</option><option value="won" ${c.kind === "won" ? "selected" : ""}>원 할인</option></select></label>
+    <label class="f">할인 값<input name="value" type="number" min="1" value="${esc(c.value)}"><small>% 는 최대 90</small></label>
+    <label class="f">최소 주문 금액<input name="min" type="number" min="0" step="1000" value="${esc(c.min)}"></label>
+    <label class="f">최대 사용 횟수<input name="max_uses" type="number" min="1" value="${esc(c.max_uses ?? "")}"><small>비우면 무제한</small></label>
+    <label class="f">마지막 날<input name="expires" type="date" value="${esc(c.expires || "")}"><small>비우면 기한 없음</small></label>
+    <label class="chk" style="align-self:end;padding-bottom:10px"><input type="checkbox" name="active" ${c.active ? "checked" : ""}> 사용 가능</label></div>
+    <p class="err" id="cerr"></p>
+    <div class="acts" style="justify-content:space-between">${n ? "<span></span>" : `<button type="button" class="btn red" data-act="cdel" data-code="${esc(c.code)}">삭제</button>`}<div class="acts"><button type="button" class="btn" data-act="mclose">그만두기</button><button class="btn dk" type="submit">저장</button></div></div></form>`, "sm");
+  $("cform").addEventListener("submit", async e => {
+    e.preventDefault();
+    const f = e.target, v = k => f.elements[k].value.trim();
+    const d = { code: v("code").toUpperCase(), memo: v("memo"), kind: v("kind"), value: Number(v("value")), min: v("min") || "0", max_uses: v("max_uses"), expires: v("expires"), active: f.elements.active.checked };
+    if (!/^[A-Z0-9]{3,20}$/.test(d.code)) { $("cerr").textContent = "코드는 영문 대문자와 숫자 3~20자예요"; return; }
+    if (!(d.value > 0) || (d.kind === "pct" && d.value > 90)) { $("cerr").textContent = "할인 값을 확인해 주세요"; return; }
+    if (n && A.coupons.some(x => x.code === d.code)) { $("cerr").textContent = "이미 있는 코드예요"; return; }
+    try { await API.couponSave(d); closeModal(); toast("저장했어요"); render(); } catch (err) { $("cerr").textContent = errText(err); }
+  });
+}
+
+async function loadCouples(reset) {
+  const c = A.cp;
+  const r = await API.couples(c.q, 50, reset ? 0 : c.rows.length);
+  c.total = r.total; c.rows = reset ? r.rows : c.rows.concat(r.rows);
+}
+function dplus(met) { if (!met) return ""; const [y, m, d] = met.split("-").map(Number); const t = new Date(); t.setHours(12, 0, 0, 0); return "D+" + (Math.round((t - new Date(y, m - 1, d, 12)) / 864e5) + 1).toLocaleString(); }
+function ago(t) { if (!t) return "-"; const s = (Date.now() - t) / 1000; if (s < 3600) return Math.max(1, Math.round(s / 60)) + "분 전"; if (s < 86400) return Math.round(s / 3600) + "시간 전"; if (s < 86400 * 30) return Math.round(s / 86400) + "일 전"; return day(t); }
+function coupleRow(c) {
+  return `<tr><td><b class="mono" style="font-size:13px">${esc(c.code)}</b><small>${esc(c.item || "일기 전")}</small></td>
+    <td>${c.met ? `<b>${dplus(c.met)}</b><small>${esc(c.met)}부터</small>` : `<span class="chip g">시작 전</span>`}</td>
+    <td>${c.pink ? `<span class="chip p">분홍</span>` : `<span class="chip x">분홍 빈자리</span>`} ${c.blue ? `<span class="chip b">파랑</span>` : `<span class="chip x">파랑 빈자리</span>`}</td>
+    <td class="hide-m num">${c.entries}<small>봉투 ${c.answers}</small></td>
+    <td class="hide-m">${ago(c.last)}${c.orders ? `<small>주문 ${c.orders}건</small>` : ""}</td>
+    <td><div class="acts"><button class="btn sm" data-act="cqr" data-c="${esc(c.code)}">QR</button><button class="btn sm" data-act="cmenu" data-c="${esc(c.code)}" data-p="${c.pink ? 1 : 0}" data-b="${c.blue ? 1 : 0}">관리</button></div></td></tr>`;
+}
+function vCouples() {
+  const c = A.cp;
+  return `<div class="hrow"><h1 class="h1">커플</h1><div class="r"><form class="search" id="csearch"><input name="q" type="search" value="${esc(c.q)}" placeholder="코드나 우리 물건" aria-label="커플 검색"><button class="btn sm" type="submit">찾기</button></form><button class="btn sm" data-act="newcqr">새 QR 코드 만들기</button></div></div>
+  <div class="box" style="padding:6px 8px">${c.rows.length ? `<table class="resp"><thead><tr><th>코드</th><th>함께한 날</th><th>자리</th><th class="hide-m num">추억</th><th class="hide-m">최근 활동</th><th></th></tr></thead><tbody>${c.rows.map(coupleRow).join("")}</tbody></table>
+    ${c.rows.length < c.total ? `<div class="more"><button class="btn sm" data-act="cmore">더 보기 (${c.rows.length}/${c.total})</button></div>` : `<p class="empty" style="padding:12px">${c.total}쌍</p>`}` : `<p class="empty">${c.q ? "찾는 코드가 없어요" : "아직 하트모리 커플이 없어요"}</p>`}</div>
+  <p style="font-size:12px;color:var(--soft);margin:0">일기 내용은 둘만 볼 수 있어서 여기에는 개수만 보여요. 자리 비우기는 폰을 바꿔 열쇠를 잃어버린 분을 도울 때 써요.</p>`;
+}
+function qrModal(code, title) {
+  modal(`<div class="dh"><h2 class="h1" style="font-size:26px">${esc(title || code)}</h2><button class="xb" data-act="mclose" aria-label="닫기">✕</button></div>
+    <div class="qrwrap" style="grid-template-columns:200px 1fr"><div class="q">${qrSvg(diaryUrl(code))}</div><div style="display:grid;gap:8px"><span class="mono" style="font-size:13px;overflow-wrap:anywhere">${esc(diaryUrl(code))}</span>
+    <div class="acts"><button class="btn sm" data-act="qrpng" data-c="${esc(code)}">PNG 내려받기</button><button class="btn sm" data-act="qrsvg" data-c="${esc(code)}">SVG 내려받기</button><button class="btn sm" data-act="copy" data-t="${esc(diaryUrl(code))}">주소 복사</button></div>
+    <small style="color:var(--soft)">처음 찍은 사람이 색을 고르고, 둘이 찍으면 일기가 이어져요.</small></div></div>`, "sm");
+}
+
+function vSettings() {
+  const s = A.settings;
+  const tossOk = !!s.toss_client_key, bankOk = !!s.bank_account, bizOk = !!(s.biz_name && s.biz_no && s.biz_phone);
+  return `<div class="hrow"><h1 class="h1">설정</h1><div class="r"><button class="btn dk" form="sform" type="submit">모두 저장</button></div></div>
+  <div class="box"><h3>결제 준비 점검</h3><ul class="check">
+    <li><i class="y">✓</i><div><b>상점 데이터베이스</b><small>heartmori-shop.sql이 적용돼 있어요</small></div></li>
+    <li id="pingrow"><i class="w">…</i><div><b>결제 서버 함수 (hm-pay)</b><small>확인하는 중…</small></div></li>
+    <li><i class="${tossOk ? "y" : "n"}">${tossOk ? "✓" : "!"}</i><div><b>토스페이먼츠 클라이언트 키</b><small>${tossOk ? (s.toss_client_key.startsWith("live_") ? "실결제 키예요" : s.toss_client_key === "demo" ? "데모 결제창을 써요" : "테스트 키예요. 실제 돈은 나가지 않아요") : "카드 · 간편결제를 쓰려면 아래에 넣어 주세요"}</small></div></li>
+    <li><i class="${bankOk ? "y" : "w"}">${bankOk ? "✓" : "–"}</i><div><b>무통장 입금</b><small>${bankOk ? "주문서에 무통장 입금이 보여요" : "계좌를 넣으면 무통장 입금도 받을 수 있어요"}</small></div></li>
+    <li><i class="${bizOk ? "y" : "n"}">${bizOk ? "✓" : "!"}</i><div><b>사업자 정보</b><small>${bizOk ? "상점 아래에 표시돼요" : "통신판매를 하려면 상호, 사업자등록번호, 연락처를 상점에 표시해야 해요"}</small></div></li></ul></div>
+  <form id="sform" novalidate style="display:grid;gap:18px">
+  <div class="box"><h3>상점 운영</h3><div class="fgrid"><label class="chk"><input type="checkbox" name="shop_open" ${s.shop_open ? "checked" : ""}> 주문 받기</label><span></span>
+    <label class="f w">상단 공지<input name="notice" maxlength="120" value="${esc(s.notice)}" placeholder="예: 12월 20일까지 주문하면 크리스마스 전에 도착해요"><small>120자 · 비우면 숨겨요</small></label></div></div>
+  <div class="box"><h3>결제</h3><div class="fgrid">
+    <label class="f w">토스페이먼츠 결제위젯 클라이언트 키<input name="toss_client_key" value="${esc(s.toss_client_key)}" placeholder="test_gck_... 또는 live_gck_..." autocomplete="off" spellcheck="false"><small>토스페이먼츠 개발자센터 → API 키 → 결제위젯 연동 키의 <b>클라이언트 키</b>예요. 시크릿 키는 여기 넣지 말고 Supabase 함수 비밀값에만 넣어요.</small></label>
+    <label class="f">은행<input name="bank_name" maxlength="20" value="${esc(s.bank_name)}"></label><label class="f">계좌번호<input name="bank_account" maxlength="40" value="${esc(s.bank_account)}"></label>
+    <label class="f">예금주<input name="bank_holder" maxlength="20" value="${esc(s.bank_holder)}"></label><label class="f">입금 기한 (일)<input name="bank_days" type="number" min="1" max="14" value="${esc(s.bank_days)}"></label></div></div>
+  <div class="box"><h3>배송비</h3><div class="fgrid"><label class="f">기본 배송비 (원)<input name="ship_fee" type="number" min="0" step="100" value="${esc(s.ship_fee)}"></label><label class="f">무료배송 기준 (원)<input name="free_ship_over" type="number" min="0" step="1000" value="${esc(s.free_ship_over)}"><small>0이면 항상 배송비</small></label></div></div>
+  <div class="box"><h3>사업자 정보 <small>상점 맨 아래에 보여요</small></h3><div class="fgrid">
+    <label class="f">상호<input name="biz_name" maxlength="40" value="${esc(s.biz_name)}"></label><label class="f">대표자<input name="biz_owner" maxlength="20" value="${esc(s.biz_owner)}"></label>
+    <label class="f">사업자등록번호<input name="biz_no" maxlength="20" value="${esc(s.biz_no)}"></label><label class="f">통신판매업 신고번호<input name="biz_mail_no" maxlength="40" value="${esc(s.biz_mail_no)}"></label>
+    <label class="f w">사업장 주소<input name="biz_address" maxlength="120" value="${esc(s.biz_address)}"></label>
+    <label class="f">고객센터 전화<input name="biz_phone" maxlength="20" value="${esc(s.biz_phone)}"></label><label class="f">이메일<input name="biz_email" maxlength="80" value="${esc(s.biz_email)}"></label></div></div>
+  <p class="err" id="serr"></p></form>
+  <div class="box guide"><h3>카드 결제 켜는 순서</h3><ol>
+    <li>토스페이먼츠 개발자센터에서 <b>결제위젯 연동 키</b>를 확인해요. 계약 전에는 테스트 키로 먼저 확인할 수 있어요.</li>
+    <li>Supabase → Edge Functions에 <code>hm-pay</code> 함수를 배포해요. 코드: <code>supabase/functions/hm-pay/index.ts</code>, JWT 검증은 끄기(<code>verify_jwt = false</code>).</li>
+    <li>Supabase → Edge Functions → Secrets에 <code>TOSS_SECRET_KEY</code>로 <b>시크릿 키</b>를 넣어요.</li>
+    <li>위 결제 칸에 <b>클라이언트 키</b>를 넣고 저장해요.</li>
+    <li>가상계좌를 쓰면 토스페이먼츠 웹훅 주소에 <code>${esc(CONFIG.SUPABASE_URL)}/functions/v1/hm-pay</code>를 등록해요.</li>
+    <li>테스트 결제로 주문 → 관리자 주문 목록 → 환불까지 한 번 해 보고, 라이브 키로 바꿔요.</li></ol></div>`;
+}
+async function runPing() {
+  const row = $("pingrow");
+  if (!row) return;
+  try {
+    const p = await API.ping();
+    A.ping = p;
+    row.innerHTML = `<i class="${p.toss ? "y" : "n"}">${p.toss ? "✓" : "!"}</i><div><b>결제 서버 함수 (hm-pay)</b><small>${p.toss ? (p.mode === "live" ? "실결제 시크릿 키로 연결돼 있어요" : p.mode === "demo" ? "데모 결제 서버예요" : "테스트 시크릿 키로 연결돼 있어요") : "함수는 있지만 TOSS_SECRET_KEY가 비어 있어요"}</small></div>`;
+  } catch (e) {
+    row.innerHTML = `<i class="n">!</i><div><b>결제 서버 함수 (hm-pay)</b><small>아직 배포되지 않았거나 연결할 수 없어요. 카드 결제 승인과 환불에 필요해요.</small></div>`;
+  }
+}
+
+root.addEventListener("submit", async e => {
+  if (e.target.id === "osearch") { e.preventDefault(); A.ord.q = e.target.elements.q.value.trim(); if (A.ord.q) A.ord.status = "all"; render(); }
+  if (e.target.id === "csearch") { e.preventDefault(); A.cp.q = e.target.elements.q.value.trim(); render(); }
+  if (e.target.id === "sform") {
+    e.preventDefault();
+    const f = e.target, d = {};
+    for (const el of f.elements) if (el.name) d[el.name] = el.type === "checkbox" ? el.checked : el.value.trim();
+    if (d.toss_client_key && d.toss_client_key !== "demo" && !/^(test|live)_[A-Za-z0-9_]{8,120}$/.test(d.toss_client_key)) { $("serr").textContent = "클라이언트 키 모양을 확인해 주세요 (test_ 또는 live_로 시작)"; return; }
+    if (/_sk_|_gsk_/.test(d.toss_client_key)) { $("serr").textContent = "시크릿 키는 여기에 넣으면 안 돼요. 클라이언트 키를 넣어 주세요"; return; }
+    try { await API.settingsSave(d); toast("저장했어요"); A.settings = await API.settings(); root.innerHTML = shell(vSettings()); runPing(); } catch (err) { $("serr").textContent = errText(err); }
+  }
+});
+document.addEventListener("submit", e => { if (e.target.id === "sform" && !root.contains(e.target)) e.preventDefault(); });
+
+document.addEventListener("click", async e => {
+  const el = e.target.closest("[data-act],[data-f]");
+  if (!el) return;
+  if (el.dataset.f && !el.dataset.act) { A.ord.status = el.dataset.f; A.ord.q = ""; if (route() === "orders") { e.preventDefault(); render(); } return; }
+  const a = el.dataset.act, o = A.open;
+  if (a === "reload") { render(); return; }
+  if (a === "mclose") { closeModal(); return; }
+  if (a === "dclose") { closeOrder(); return; }
+  if (a === "copy") { copy(el.dataset.t, el.dataset.l); return; }
+  if (a === "logout") { await client.auth.signOut(); location.reload(); return; }
+  if (a === "demoreset") { if (await ask({ title: "데모 데이터를 처음으로 돌릴까요?", body: "이 브라우저의 데모 주문, 상품, 쿠폰이 처음 모습으로 돌아가요.", ok: "처음으로" })) { Demo.reset(); location.reload(); } return; }
+  if (a === "filter") { A.ord.status = el.dataset.f; render(); return; }
+  if (a === "omore") { el.disabled = true; try { await loadOrders(false); root.innerHTML = shell(vOrders()); } catch (err) { fail(err); } return; }
+  if (a === "order") { const r = A.ord.rows.find(x => x.id === el.dataset.id); if (r) openOrder(r); return; }
+  if (a === "csv") {
+    el.disabled = true;
+    try { const r = await API.orders(A.ord.status, A.ord.q, 500, 0); download(`heartmori-orders-${ymd(new Date())}.csv`, new Blob([csvOf(r.rows)], { type: "text/csv;charset=utf-8" })); toast(`${r.rows.length}건을 내려받았어요`); }
+    catch (err) { fail(err); } finally { el.disabled = false; }
+    return;
+  }
+  if (a === "ost") {
+    const to = el.dataset.to;
+    let note = el.dataset.note || "";
+    if (el.dataset.ask) {
+      const v = await ask({ title: "주문을 취소할까요?", body: o.pay === "bank" && ["paid", "making"].includes(o.status) ? "이미 입금된 주문이에요. 환불은 구매자 계좌로 직접 보내 주세요." : "취소하면 재고와 쿠폰 사용이 되돌아가요.", ok: "취소 처리", danger: true, input: { label: "취소 이유", placeholder: "예: 구매자 요청" } });
+      if (!v) return;
+      note = v.trim();
+    }
+    el.disabled = true;
+    await patchOrder({ status: to, note }, `'${STATUS[to]?.t || to}' 상태로 바꿨어요`);
+    return;
+  }
+  if (a === "ship") {
+    const carrier = $("carrier")?.value, tracking = digits($("tracking")?.value);
+    if (!carrier || !tracking) { toast("택배사와 송장번호를 먼저 적어 주세요", true); $(carrier ? "tracking" : "carrier")?.focus(); return; }
+    await patchOrder({ carrier, tracking, status: "shipped" }, "배송을 시작했어요");
+    return;
+  }
+  if (a === "track") { await patchOrder({ carrier: $("carrier").value, tracking: $("tracking").value }, "송장 정보를 저장했어요"); return; }
+  if (a === "memo") { await patchOrder({ memo: $("amemo").value }, "메모를 저장했어요"); return; }
+  if (a === "reqno") { const v = await ask({ title: "취소 요청을 반려할까요?", body: "구매자 주문 조회에 반려 기록이 남아요.", ok: "반려", input: { label: "반려 이유", placeholder: "예: 이미 발송 준비가 끝났어요" } }); if (v) await patchOrder({ clear_req: true, note: v.trim() }, "요청을 반려했어요"); return; }
+  if (a === "refund") {
+    const v = await ask({ title: `${won(o.amount)}을 환불할까요?`, body: "토스페이먼츠에서 결제가 바로 취소돼요. 되돌릴 수 없어요.", ok: "환불하기", danger: true, input: { label: "환불 이유 (구매자에게 보여요)", placeholder: "예: 구매자 요청으로 취소" } });
+    if (!v) return;
+    try { const r = await API.refund(o.no, v.trim() || "관리자 환불"); toast("환불했어요"); const n = r.order || (await API.orders("all", o.no, 1, 0)).rows[0]; const i = A.ord.rows.findIndex(x => x.id === n.id); if (i >= 0) A.ord.rows[i] = n; openOrder(n); if ($("orows")) $("orows").innerHTML = A.ord.rows.map(orderRow).join(""); }
+    catch (err) { fail(err); }
+    return;
+  }
+  if (a === "newcode") { try { const c = await API.newCode(); $("ccode").value = c; toast("새 코드를 만들었어요. 저장을 눌러 주세요"); } catch (err) { fail(err); } return; }
+  if (a === "savecode") { const c = $("ccode").value.trim().toLowerCase(); if (c && !/^[a-z0-9]{4,16}$/.test(c)) { toast("코드는 영문 소문자 · 숫자 4~16자예요", true); return; } await patchOrder({ couple: c }, "QR 코드를 저장했어요"); return; }
+  if (a === "qrpng") { qrPng(diaryUrl(el.dataset.c), `heartmori-${el.dataset.c}.png`); return; }
+  if (a === "qrsvg") { download(`heartmori-${el.dataset.c}.svg`, new Blob([qrSvg(diaryUrl(el.dataset.c), "#000")], { type: "image/svg+xml" })); return; }
+  if (a === "pnew") { productForm(null); return; }
+  if (a === "pedit") { productForm(A.products.find(p => p.id === el.dataset.id)); return; }
+  if (a === "pdel") { const id = el.dataset.id; if (await ask({ title: "상품을 지울까요?", body: "지난 주문 기록은 그대로 남아요. 잠시 숨기려면 '상점에 보이기'를 끄는 게 좋아요.", ok: "지우기", danger: true })) { try { await API.productDel(id); toast("지웠어요"); render(); } catch (err) { fail(err); } } return; }
+  if (a === "cnew") { couponForm(null); return; }
+  if (a === "cedit") { couponForm(A.coupons.find(c => c.code === el.dataset.code)); return; }
+  if (a === "cdel") { const code = el.dataset.code; if (await ask({ title: `${code} 쿠폰을 지울까요?`, ok: "지우기", danger: true })) { try { await API.couponDel(code); toast("지웠어요"); render(); } catch (err) { fail(err); } } return; }
+  if (a === "cmore") { el.disabled = true; try { await loadCouples(false); root.innerHTML = shell(vCouples()); } catch (err) { fail(err); } return; }
+  if (a === "cqr") { qrModal(el.dataset.c); return; }
+  if (a === "newcqr") { try { const c = await API.newCode(); qrModal(c, "새 QR · " + c); } catch (err) { fail(err); } return; }
+  if (a === "cmenu") {
+    const c = el.dataset.c;
+    const m = modal(`<div class="dh"><h2 class="h1" style="font-size:26px">${esc(c)}</h2><button class="xb" data-act="mclose" aria-label="닫기">✕</button></div>
+      <div style="display:grid;gap:8px"><a class="btn" href="${CONFIG.DIARY}?c=${encodeURIComponent(c)}${DEMO ? "&demo" : ""}" target="_blank" rel="noopener">일기 열기 ↗</a>
+      <button class="btn" data-act="seat" data-c="${esc(c)}" data-s="pink" ${el.dataset.p === "1" ? "" : "disabled"}>분홍 자리 비우기</button>
+      <button class="btn" data-act="seat" data-c="${esc(c)}" data-s="blue" ${el.dataset.b === "1" ? "" : "disabled"}>파랑 자리 비우기</button>
+      <button class="btn red" data-act="cdelc" data-c="${esc(c)}">일기 통째로 지우기</button></div>
+      <p style="font-size:12px;color:var(--soft);margin:0">자리를 비우면 다음에 QR을 찍는 사람이 그 색을 받아요. 본인 확인을 꼭 하고 써 주세요.</p>`, "sm");
+    return;
+  }
+  if (a === "seat") {
+    const c = el.dataset.c, s = el.dataset.s;
+    if (!await ask({ title: `${c}의 ${s === "pink" ? "분홍" : "파랑"} 자리를 비울까요?`, body: "지금 그 자리를 쓰는 기기에서는 더 이상 일기를 쓸 수 없어요. 일기 내용은 그대로 남아요.", ok: "비우기", danger: true })) return;
+    try { await API.seatReset(c, s); toast("자리를 비웠어요"); render(); } catch (err) { fail(err); }
+    return;
+  }
+  if (a === "cdelc") {
+    const c = el.dataset.c;
+    if (!await ask({ title: "일기를 통째로 지울까요?", body: `<b>${esc(c)}</b>의 추억, 봉투 답, 대화, 기념일이 모두 지워지고 되돌릴 수 없어요.`, ok: "영구 삭제", danger: true, input: { label: `확인을 위해 ${c} 를 적어 주세요`, placeholder: c, must: c } })) return;
+    try { await API.coupleDel(c); toast("지웠어요"); render(); } catch (err) { fail(err); }
+    return;
+  }
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") { if ($("modal")) closeModal(); else if ($("drawer")) closeOrder(); }
+  if (e.key === "Enter" && e.target.matches("tr.row")) e.target.click();
+});
+addEventListener("hashchange", () => { closeOrder(); closeModal(); render(); });
+
+function vLogin(msg, mode) {
+  return `<div class="login"><div class="card">${`<svg viewBox="0 0 300 160" class="art"><g filter="url(#crayon)">${mini(112, 96, .8, "pink", "closed", { arms: true })}${mini(188, 96, .8, "blue", "closed", { arms: true })}${heart(150, 40, 1.4, HM.C.red)}</g></svg>`}
+    <h1>${mode === "reset" ? "새 비밀번호" : "하트모리 관리자"}</h1><p>${mode === "reset" ? "새로 쓸 비밀번호를 적어 주세요" : "Supabase에 만든 관리자 계정으로 들어와요"}</p>
+    <form id="login" style="display:grid;gap:10px" novalidate>${mode === "reset" ? `<label class="f">새 비밀번호<input name="pw" type="password" autocomplete="new-password" minlength="8" autofocus></label>` : `<label class="f">이메일<input name="email" type="email" autocomplete="username" autofocus></label><label class="f">비밀번호<input name="pw" type="password" autocomplete="current-password"></label>`}
+    <p class="err" id="lerr">${esc(msg || "")}</p><button class="btn dk" type="submit" style="min-height:48px">${mode === "reset" ? "비밀번호 바꾸기" : "들어가기"}</button></form>
+    ${mode === "reset" ? "" : `<button class="lk" data-act="forgot" style="justify-self:center">비밀번호를 잊었어요</button><a class="lk" href="?demo" style="justify-self:center">데모로 둘러보기</a>`}</div></div>`;
+}
+function bindLogin(mode) {
+  $("login").addEventListener("submit", async e => {
+    e.preventDefault();
+    const f = e.target, b = f.querySelector("button");
+    b.disabled = true; $("lerr").textContent = "";
+    try {
+      if (mode === "reset") {
+        if (f.elements.pw.value.length < 8) throw new Error("비밀번호는 8자 이상이에요");
+        const { error } = await client.auth.updateUser({ password: f.elements.pw.value });
+        if (error) throw error;
+        history.replaceState(null, "", location.pathname);
+        toast("비밀번호를 바꿨어요");
+        boot();
+      } else {
+        const { error } = await client.auth.signInWithPassword({ email: f.elements.email.value.trim(), password: f.elements.pw.value });
+        if (error) throw new Error(/Invalid login/i.test(error.message) ? "이메일이나 비밀번호가 맞지 않아요" : error.message);
+        boot();
+      }
+    } catch (err) { $("lerr").textContent = err.message || String(err); b.disabled = false; }
+  });
+  document.querySelector("[data-act=forgot]")?.addEventListener("click", async () => {
+    const em = $("login").elements.email.value.trim();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { $("lerr").textContent = "이메일을 먼저 적어 주세요"; return; }
+    const { error } = await client.auth.resetPasswordForEmail(em, { redirectTo: siteUrl(CONFIG.ADMIN) });
+    $("lerr").textContent = error ? error.message : "비밀번호 바꾸는 메일을 보냈어요";
+  });
+}
+async function boot() {
+  if (client) {
+    const { data } = await client.auth.getSession();
+    if (!data.session) { root.innerHTML = vLogin(); bindLogin(); return; }
+  }
+  try { A.me = await API.adminMe(); }
+  catch (e) { root.innerHTML = vLogin(errText(e)); bindLogin(); return; }
+  if (!A.me.admin) {
+    root.innerHTML = `<div class="login"><div class="card"><h1>관리자 목록에 없어요</h1><p><b>${esc(A.me.email || "")}</b> 계정은 아직 관리자가 아니에요.</p>
+      <p style="text-align:left">Supabase SQL Editor에서 아래 한 줄을 실행한 뒤 다시 들어와 주세요.</p><code style="background:#f4eee9;border-radius:10px;padding:10px;font-size:12px;overflow-wrap:anywhere">insert into public.admins (email) values ('${esc((A.me.email || "").toLowerCase())}');</code>
+      <button class="btn dk" data-act="logout">다른 계정으로 들어가기</button></div></div>`;
+    return;
+  }
+  try { A.products = await API.products(); } catch (e) {}
+  render();
+}
+if (client) client.auth.onAuthStateChange(ev => { if (ev === "PASSWORD_RECOVERY") { root.innerHTML = vLogin("", "reset"); bindLogin("reset"); } });
+boot();
+})();
+</script>
+</body>
+</html>

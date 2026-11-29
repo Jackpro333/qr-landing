@@ -1,0 +1,4 @@
+project_id = "byghmpyqwqaggpcbtkgz"
+
+[functions.hm-pay]
+verify_jwt = false
