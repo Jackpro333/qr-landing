@@ -32,13 +32,96 @@ create table if not exists public.hm_replies (
 create index if not exists hm_entries_code_idx on public.hm_entries (code, created_at desc);
 create index if not exists hm_replies_code_idx on public.hm_replies (code);
 
+-- v2: 오늘의 봉투(질문), 하트모리 타임, 쪽지, 출석, 소품 선물, 기념일, 느린 편지
+alter table public.hm_couples add column if not exists q_min int not null default 0;
+alter table public.hm_couples add column if not exists q_by text;
+alter table public.hm_couples add column if not exists pink_note text;
+alter table public.hm_couples add column if not exists pink_note_at timestamptz;
+alter table public.hm_couples add column if not exists blue_note text;
+alter table public.hm_couples add column if not exists blue_note_at timestamptz;
+alter table public.hm_couples add column if not exists pink_wear text not null default 'none';
+alter table public.hm_couples add column if not exists blue_wear text not null default 'none';
+
+create table if not exists public.hm_answers (
+  code text not null references public.hm_couples(code) on delete cascade,
+  qday date not null,
+  seat text not null check (seat in ('pink', 'blue')),
+  qid int not null check (qid between 0 and 999),
+  body text not null check (char_length(body) between 1 and 150),
+  mood text not null check (mood in ('smile', 'flutter', 'kiss', 'laugh', 'sulk', 'moved', 'miss', 'cheer')),
+  created_at timestamptz not null default now(),
+  primary key (code, qday, seat)
+);
+
+create table if not exists public.hm_talk (
+  id uuid primary key default gen_random_uuid(),
+  code text not null references public.hm_couples(code) on delete cascade,
+  qday date not null,
+  seat text not null check (seat in ('pink', 'blue')),
+  body text not null check (char_length(body) between 1 and 60),
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.hm_checkins (
+  code text not null references public.hm_couples(code) on delete cascade,
+  seat text not null check (seat in ('pink', 'blue')),
+  day date not null,
+  primary key (code, seat, day)
+);
+
+create table if not exists public.hm_gifts (
+  id uuid primary key default gen_random_uuid(),
+  code text not null references public.hm_couples(code) on delete cascade,
+  giver text not null check (giver in ('pink', 'blue')),
+  item text not null check (item in ('ribbon', 'flower', 'glasses', 'scarf', 'beanie', 'crown')),
+  cost int not null,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.hm_annivs (
+  id uuid primary key default gen_random_uuid(),
+  code text not null references public.hm_couples(code) on delete cascade,
+  seat text not null check (seat in ('pink', 'blue')),
+  title text not null check (char_length(title) between 1 and 20),
+  day date not null,
+  yearly boolean not null default false,
+  created_at timestamptz not null default now()
+);
+
+create table if not exists public.hm_capsules (
+  id uuid primary key default gen_random_uuid(),
+  code text not null references public.hm_couples(code) on delete cascade,
+  seat text not null check (seat in ('pink', 'blue')),
+  body text not null check (char_length(body) between 1 and 300),
+  open_on date not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists hm_answers_code_idx on public.hm_answers (code, qday desc);
+create index if not exists hm_talk_code_idx on public.hm_talk (code, qday, created_at);
+create index if not exists hm_gifts_code_idx on public.hm_gifts (code, created_at);
+create index if not exists hm_annivs_code_idx on public.hm_annivs (code);
+create index if not exists hm_capsules_code_idx on public.hm_capsules (code, open_on);
+
 alter table public.hm_couples enable row level security;
 alter table public.hm_entries enable row level security;
 alter table public.hm_replies enable row level security;
+alter table public.hm_answers enable row level security;
+alter table public.hm_talk enable row level security;
+alter table public.hm_checkins enable row level security;
+alter table public.hm_gifts enable row level security;
+alter table public.hm_annivs enable row level security;
+alter table public.hm_capsules enable row level security;
 
 revoke all on public.hm_couples from anon, authenticated;
 revoke all on public.hm_entries from anon, authenticated;
 revoke all on public.hm_replies from anon, authenticated;
+revoke all on public.hm_answers from anon, authenticated;
+revoke all on public.hm_talk from anon, authenticated;
+revoke all on public.hm_checkins from anon, authenticated;
+revoke all on public.hm_gifts from anon, authenticated;
+revoke all on public.hm_annivs from anon, authenticated;
+revoke all on public.hm_capsules from anon, authenticated;
 
 create or replace function public.hm_hash(p text)
 returns text
@@ -79,6 +162,32 @@ as $$
   from hm_couples c where c.code = p_code
 $$;
 
+create or replace function public.hm_item_cost(p_item text)
+returns int
+language sql
+immutable
+as $$
+  select case p_item
+    when 'ribbon' then 6 when 'flower' then 8 when 'glasses' then 10
+    when 'scarf' then 12 when 'beanie' then 14 when 'crown' then 20
+  end
+$$;
+
+-- 하트 조각: 출석 2, 봉투 답 3, 추억 2, 답장 1. 둘이 같이 모으고 같이 써요.
+create or replace function public.hm_coins(p_code text)
+returns int
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select (2 * (select count(*) from hm_checkins where code = p_code)
+        + 3 * (select count(*) from hm_answers where code = p_code)
+        + 2 * (select count(*) from hm_entries where code = p_code)
+        + 1 * (select count(*) from hm_replies where code = p_code)
+        - coalesce((select sum(cost) from hm_gifts where code = p_code), 0))::int
+$$;
+
 create or replace function public.hm_state(p_code text, p_token text)
 returns jsonb
 language plpgsql
@@ -88,17 +197,20 @@ set search_path = public
 as $$
 declare
   c hm_couples;
+  v_me text;
 begin
   if coalesce(p_code, '') !~ '^[a-z0-9]{4,16}$' then raise exception 'bad_code'; end if;
   select * into c from hm_couples where code = p_code;
   if not found then
-    return jsonb_build_object('exists', false, 'pink', false, 'blue', false, 'me', null, 'diary', null, 'entries', '[]'::jsonb);
+    return jsonb_build_object('v', 2, 'exists', false, 'pink', false, 'blue', false, 'me', null, 'diary', null, 'entries', '[]'::jsonb);
   end if;
+  v_me := hm_seat_of(p_code, p_token);
   return jsonb_build_object(
+    'v', 2,
     'exists', true,
     'pink', c.pink_hash is not null,
     'blue', c.blue_hash is not null,
-    'me', hm_seat_of(p_code, p_token),
+    'me', v_me,
     'diary', case when c.diary_at is null then null else jsonb_build_object(
       'item', c.item, 'met', to_char(c.met, 'YYYY-MM-DD'), 'by', c.created_by, 'created', hm_ms(c.diary_at)) end,
     'entries', coalesce((
@@ -110,7 +222,52 @@ begin
       ) order by e.created_at desc)
       from (select * from hm_entries where code = p_code order by created_at desc limit 500) e
       left join hm_replies r on r.entry_id = e.id
-    ), '[]'::jsonb)
+    ), '[]'::jsonb),
+    'qmin', c.q_min,
+    'qby', c.q_by,
+    'wear', jsonb_build_object('pink', c.pink_wear, 'blue', c.blue_wear),
+    'coins', hm_coins(p_code),
+    'notes', case when v_me is null then null else jsonb_build_object(
+      'pink', case when c.pink_note is null then null else jsonb_build_object('text', c.pink_note, 't', hm_ms(c.pink_note_at)) end,
+      'blue', case when c.blue_note is null then null else jsonb_build_object('text', c.blue_note, 't', hm_ms(c.blue_note_at)) end) end,
+    -- 짝꿍의 답은 내가 같은 날 봉투에 답을 넣었을 때만 내용을 보내요
+    'answers', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'qday', to_char(a.qday, 'YYYY-MM-DD'), 'seat', a.seat, 'qid', a.qid, 't', hm_ms(a.created_at),
+        'body', case when a.seat = v_me or exists (
+          select 1 from hm_answers m where m.code = p_code and m.qday = a.qday and m.seat = v_me) then a.body end,
+        'mood', case when a.seat = v_me or exists (
+          select 1 from hm_answers m where m.code = p_code and m.qday = a.qday and m.seat = v_me) then a.mood end
+      ) order by a.qday desc)
+      from (select * from hm_answers where code = p_code order by qday desc limit 400) a
+    ), '[]'::jsonb),
+    'talk', case when v_me is null then '[]'::jsonb else coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', t.id, 'qday', to_char(t.qday, 'YYYY-MM-DD'), 'seat', t.seat, 'body', t.body, 't', hm_ms(t.created_at))
+        order by t.created_at)
+      from hm_talk t
+      where t.code = p_code and t.qday > hm_today() - 120
+        and exists (select 1 from hm_answers m where m.code = p_code and m.qday = t.qday and m.seat = v_me)
+    ), '[]'::jsonb) end,
+    'checkins', coalesce((
+      select jsonb_agg(jsonb_build_object('seat', k.seat, 'day', to_char(k.day, 'YYYY-MM-DD')))
+      from hm_checkins k where k.code = p_code and k.day > hm_today() - 60
+    ), '[]'::jsonb),
+    'gifts', coalesce((
+      select jsonb_agg(jsonb_build_object('id', g.id, 'giver', g.giver, 'item', g.item, 't', hm_ms(g.created_at)) order by g.created_at)
+      from hm_gifts g where g.code = p_code
+    ), '[]'::jsonb),
+    'annivs', coalesce((
+      select jsonb_agg(jsonb_build_object('id', n.id, 'seat', n.seat, 'title', n.title,
+        'day', to_char(n.day, 'YYYY-MM-DD'), 'yearly', n.yearly) order by n.day)
+      from hm_annivs n where n.code = p_code
+    ), '[]'::jsonb),
+    -- 느린 편지는 여는 날 전까지 쓴 사람에게도 내용을 보내지 않아요
+    'capsules', case when v_me is null then '[]'::jsonb else coalesce((
+      select jsonb_agg(jsonb_build_object('id', x.id, 'seat', x.seat, 'open', to_char(x.open_on, 'YYYY-MM-DD'),
+        't', hm_ms(x.created_at), 'body', case when x.open_on <= hm_today() then x.body end) order by x.open_on)
+      from hm_capsules x where x.code = p_code
+    ), '[]'::jsonb) end
   );
 end;
 $$;
@@ -230,7 +387,216 @@ begin
 end;
 $$;
 
+create or replace function public.hm_answer(p_code text, p_token text, p_qday text, p_qid int, p_body text, p_mood text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_seat text := hm_seat_of(p_code, p_token);
+  v_day date;
+  v_start date;
+  v_other int;
+begin
+  if v_seat is null then raise exception 'not_seated'; end if;
+  select (diary_at at time zone 'Asia/Seoul')::date into v_start from hm_couples where code = p_code;
+  if v_start is null then raise exception 'no_diary'; end if;
+  if coalesce(p_qday, '') !~ '^\d{4}-\d{2}-\d{2}$' then raise exception 'bad_date'; end if;
+  v_day := p_qday::date;
+  if v_day > hm_today() or v_day < v_start - 1 then raise exception 'bad_date'; end if;
+  if p_qid is null or p_qid not between 0 and 999 then raise exception 'bad_qid'; end if;
+  if char_length(trim(coalesce(p_body, ''))) not between 1 and 150 then raise exception 'bad_body'; end if;
+  if p_mood not in ('smile', 'flutter', 'kiss', 'laugh', 'sulk', 'moved', 'miss', 'cheer') then raise exception 'bad_mood'; end if;
+
+  select qid into v_other from hm_answers where code = p_code and qday = v_day and seat <> v_seat;
+  if found and v_other <> p_qid then raise exception 'qid_mismatch'; end if;
+
+  insert into hm_answers (code, qday, seat, qid, body, mood)
+  values (p_code, v_day, v_seat, p_qid, trim(p_body), p_mood)
+  on conflict (code, qday, seat) do nothing;
+  if not found then raise exception 'already_answered'; end if;
+end;
+$$;
+
+create or replace function public.hm_talk_add(p_code text, p_token text, p_qday text, p_body text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_seat text := hm_seat_of(p_code, p_token);
+  v_day date;
+begin
+  if v_seat is null then raise exception 'not_seated'; end if;
+  if coalesce(p_qday, '') !~ '^\d{4}-\d{2}-\d{2}$' then raise exception 'bad_date'; end if;
+  v_day := p_qday::date;
+  if (select count(*) from hm_answers where code = p_code and qday = v_day) < 2 then raise exception 'not_open'; end if;
+  if char_length(trim(coalesce(p_body, ''))) not between 1 and 60 then raise exception 'bad_body'; end if;
+  if (select count(*) from hm_talk where code = p_code and qday = v_day) >= 40 then raise exception 'too_many'; end if;
+  insert into hm_talk (code, qday, seat, body) values (p_code, v_day, v_seat, trim(p_body));
+end;
+$$;
+
+create or replace function public.hm_set_qtime(p_code text, p_token text, p_min int)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_seat text := hm_seat_of(p_code, p_token);
+begin
+  if v_seat is null then raise exception 'not_seated'; end if;
+  if p_min is null or p_min not between 0 and 1439 then raise exception 'bad_time'; end if;
+  update hm_couples set q_min = p_min, q_by = v_seat where code = p_code;
+end;
+$$;
+
+create or replace function public.hm_set_note(p_code text, p_token text, p_body text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_seat text := hm_seat_of(p_code, p_token);
+  v_body text := nullif(trim(coalesce(p_body, '')), '');
+begin
+  if v_seat is null then raise exception 'not_seated'; end if;
+  if char_length(coalesce(v_body, '')) > 40 then raise exception 'too_long'; end if;
+  if v_seat = 'pink' then
+    update hm_couples set pink_note = v_body, pink_note_at = now() where code = p_code;
+  else
+    update hm_couples set blue_note = v_body, blue_note_at = now() where code = p_code;
+  end if;
+end;
+$$;
+
+create or replace function public.hm_checkin(p_code text, p_token text)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_seat text := hm_seat_of(p_code, p_token);
+begin
+  if v_seat is null then raise exception 'not_seated'; end if;
+  insert into hm_checkins (code, seat, day) values (p_code, v_seat, hm_today()) on conflict do nothing;
+  return found;
+end;
+$$;
+
+create or replace function public.hm_gift(p_code text, p_token text, p_item text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_seat text := hm_seat_of(p_code, p_token);
+  v_cost int := hm_item_cost(p_item);
+begin
+  if v_seat is null then raise exception 'not_seated'; end if;
+  if v_cost is null then raise exception 'bad_item'; end if;
+  perform 1 from hm_couples where code = p_code for update;
+  if hm_coins(p_code) < v_cost then raise exception 'no_coins'; end if;
+  insert into hm_gifts (code, giver, item, cost) values (p_code, v_seat, p_item, v_cost);
+  if v_seat = 'pink' then
+    update hm_couples set blue_wear = p_item where code = p_code;
+  else
+    update hm_couples set pink_wear = p_item where code = p_code;
+  end if;
+end;
+$$;
+
+create or replace function public.hm_wear(p_code text, p_token text, p_item text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_seat text := hm_seat_of(p_code, p_token);
+begin
+  if v_seat is null then raise exception 'not_seated'; end if;
+  if p_item <> 'none' and not exists (
+    select 1 from hm_gifts where code = p_code and giver <> v_seat and item = p_item) then
+    raise exception 'not_owned';
+  end if;
+  if v_seat = 'pink' then
+    update hm_couples set pink_wear = p_item where code = p_code;
+  else
+    update hm_couples set blue_wear = p_item where code = p_code;
+  end if;
+end;
+$$;
+
+create or replace function public.hm_anniv_add(p_code text, p_token text, p_title text, p_day text, p_yearly boolean)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_seat text := hm_seat_of(p_code, p_token);
+begin
+  if v_seat is null then raise exception 'not_seated'; end if;
+  if char_length(trim(coalesce(p_title, ''))) not between 1 and 20 then raise exception 'bad_title'; end if;
+  if coalesce(p_day, '') !~ '^\d{4}-\d{2}-\d{2}$' then raise exception 'bad_date'; end if;
+  if (select count(*) from hm_annivs where code = p_code) >= 30 then raise exception 'too_many'; end if;
+  insert into hm_annivs (code, seat, title, day, yearly) values (p_code, v_seat, trim(p_title), p_day::date, coalesce(p_yearly, false));
+end;
+$$;
+
+create or replace function public.hm_anniv_del(p_code text, p_token text, p_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if hm_seat_of(p_code, p_token) is null then raise exception 'not_seated'; end if;
+  delete from hm_annivs where code = p_code and id = p_id;
+end;
+$$;
+
+create or replace function public.hm_capsule_add(p_code text, p_token text, p_body text, p_open text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_seat text := hm_seat_of(p_code, p_token);
+  v_open date;
+begin
+  if v_seat is null then raise exception 'not_seated'; end if;
+  if char_length(trim(coalesce(p_body, ''))) not between 1 and 300 then raise exception 'bad_body'; end if;
+  if coalesce(p_open, '') !~ '^\d{4}-\d{2}-\d{2}$' then raise exception 'bad_date'; end if;
+  v_open := p_open::date;
+  if v_open <= hm_today() or v_open > hm_today() + 1100 then raise exception 'bad_date'; end if;
+  if (select count(*) from hm_capsules where code = p_code and seat = v_seat and open_on > hm_today()) >= 10 then
+    raise exception 'too_many';
+  end if;
+  insert into hm_capsules (code, seat, body, open_on) values (p_code, v_seat, trim(p_body), v_open);
+end;
+$$;
+
 revoke all on function public.hm_seat_of(text, text) from public, anon, authenticated;
+revoke all on function public.hm_coins(text) from public, anon, authenticated;
+grant execute on function public.hm_answer(text, text, text, int, text, text) to anon, authenticated;
+grant execute on function public.hm_talk_add(text, text, text, text) to anon, authenticated;
+grant execute on function public.hm_set_qtime(text, text, int) to anon, authenticated;
+grant execute on function public.hm_set_note(text, text, text) to anon, authenticated;
+grant execute on function public.hm_checkin(text, text) to anon, authenticated;
+grant execute on function public.hm_gift(text, text, text) to anon, authenticated;
+grant execute on function public.hm_wear(text, text, text) to anon, authenticated;
+grant execute on function public.hm_anniv_add(text, text, text, text, boolean) to anon, authenticated;
+grant execute on function public.hm_anniv_del(text, text, uuid) to anon, authenticated;
+grant execute on function public.hm_capsule_add(text, text, text, text) to anon, authenticated;
 grant execute on function public.hm_state(text, text) to anon, authenticated;
 grant execute on function public.hm_claim(text, text, text) to anon, authenticated;
 grant execute on function public.hm_release(text, text) to anon, authenticated;
