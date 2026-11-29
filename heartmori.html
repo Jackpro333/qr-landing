@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>하트모리 커플 일기</title>
+<link rel="manifest" href="heartmori.webmanifest">
+<link rel="apple-touch-icon" href="heartmori-icon-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="heartmori-icon-192.png">
+<meta name="theme-color" content="#fffaf3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="하트모리">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
@@ -1784,6 +1792,7 @@ label.f{display:grid;gap:5px;font-size:13px;font-weight:700;color:var(--appsoft)
 .dev .ghost{min-height:36px;padding:0 14px;font-size:13px;flex:none}
 .ghost.warnb{border-color:#d9577a;color:#d9577a}
 .lkq{display:flex;justify-content:center;padding:8px 0 14px}
+.pks{display:grid;gap:8px;margin:0 0 14px}.pk{display:flex;gap:12px;align-items:center;padding:12px 14px;border-radius:14px;background:#fff;border:1.5px solid #f1e4d8;cursor:pointer}.pk input{appearance:none;-webkit-appearance:none;width:22px;height:22px;margin:0;border-radius:7px;border:2px solid #dcc9bb;background:#fff;flex:none;cursor:pointer}.pk input:checked{background:var(--pkd) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat;border-color:var(--pkd)}.pk input:focus-visible{outline:3px solid var(--pk);outline-offset:2px}.pk span{display:grid;gap:2px}.pk small{color:#9a8a80;font-size:12.5px}.pkhero{display:grid;place-items:center;margin:4px 0 10px}.pkhero svg{width:56px;height:56px}.pkst{display:grid;gap:6px;margin:0 0 12px;padding:0;list-style:none}.pkst li{padding:10px 12px;border-radius:12px;background:#fff;border:1.5px solid #f1e4d8;font-size:14px}.pkst li b{margin-right:6px}
 .lkc{font:700 30px ui-monospace,Menlo,monospace;letter-spacing:.12em;text-align:center;user-select:all}
 .lkc.off{opacity:.3;text-decoration:line-through}
 .shopc{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;min-height:60px;padding:10px 18px;border:2px solid #f6cdd8;border-radius:18px;background:#fde5eb;color:inherit;text-decoration:none}
@@ -2184,6 +2193,19 @@ function devLabel(){const u=navigator.userAgent||'',app=(window.matchMedia&&matc
  const os=/iPhone|iPod/.test(u)?'아이폰':/iPad/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1)?'아이패드':/Android/.test(u)?'안드로이드':/Mac OS X|Macintosh/.test(u)?'맥':/Windows/.test(u)?'윈도우':'기기';
  const br=app?'홈 화면 앱':/KAKAOTALK/i.test(u)?'카카오톡':/SamsungBrowser/.test(u)?'삼성 인터넷':/NAVER/.test(u)?'네이버':/EdgA?\/|EdgiOS/.test(u)?'엣지':/CriOS|Chrome\//.test(u)?'크롬':/FxiOS|Firefox/.test(u)?'파이어폭스':/Safari/.test(u)?'사파리':'브라우저';
  return os+' · '+br}
+const ENV=(()=>{const u=navigator.userAgent||'',ios=/iPhone|iPad|iPod/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1);
+ const app=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+ const inapp=/KAKAOTALK|NAVER\(inapp|Instagram|FBAN|FBAV|Line\/|DaumApps|everytimeApp/i.test(u);
+ const push=window.isSecureContext&&'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+ return{ios,app,inapp,push}})();
+const PUSH_KINDS=[['q','오늘의 봉투','하트모리 타임에 알려 드려요'],['partner','짝꿍 소식','봉투 답, 새 추억, 답장'],['poke','콕 찌르기','짝꿍이 콕 찔렀을 때'],['anniv','기념일','전날과 당일 아침 9시'],['letter','느린 편지','편지가 열리는 날 아침']];
+const u8=s=>{const t=String(s).replace(/-/g,'+').replace(/_/g,'/'),b=atob(t+'==='.slice((t.length+3)%4));return Uint8Array.from(b,c=>c.charCodeAt(0))};
+const b64u=buf=>{const a=new Uint8Array(buf);let s='';for(let i=0;i<a.length;i++)s+=String.fromCharCode(a[i]);return btoa(s).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')};
+async function pushKey(){const c=LS.get('hm-push-pub',null);if(c)return c;const{data,error}=await DB.functions.invoke('hm-push',{body:{action:'key'}});
+ if(error||!data||!data.key)throw new Error('push_key');LS.set('hm-push-pub',data.key);return data.key}
+const swReg=()=>navigator.serviceWorker.register('heartmori-sw.js');
+async function curSub(){if(!ENV.push)return null;const r=await navigator.serviceWorker.getRegistration();return r?await r.pushManager.getSubscription():null}
+function kick(){try{if(DB&&MODE==='live')DB.functions.invoke('hm-push',{body:{action:'tick'}}).catch(()=>{})}catch(e){}}
 async function moveIn(raw){const k=normK(raw);if(k.length!==8)throw new Error('bad_link');if(!DB)throw new Error('offline');
  const t=newToken(),{data,error}=await DB.rpc('hm_link_use',{p_link:k,p_token:t,p_label:devLabel()});if(error)throw new Error(error.message||'link');
  const c=okCode(data&&data.code);if(!c)throw new Error('bad_link');LS.set('hm-key-'+c,t);
@@ -2230,9 +2252,14 @@ function Supa(client,code){let h,ch=null,poll=0,alive=true,inF=false,again=false
   linkMake:()=>rpc('hm_link_make',{p_code:code,p_token:tok()||''}),
   async devRemove(id){await rpc('hm_device_remove',{p_code:code,p_token:tok()||'',p_id:id});send('sync',{k:'seat'})},
   async createDiary(o){await rpc('hm_create',{p_code:code,p_token:tok()||'',p_item:o.item,p_met:o.met});await pull();send('sync',{k:'diary'})},
-  async addEntry(o){await rpc('hm_add_entry',{p_code:code,p_token:tok()||'',p_title:o.title,p_body:o.body,p_stamp:o.stamp});await pull();send('sync',{k:'entry'})},
-  async addReply(id,o){await rpc('hm_add_reply',{p_code:code,p_token:tok()||'',p_entry:id,p_body:o.text,p_stamp:o.stamp});await pull();send('sync',{k:'reply'})},
-  ...(()=>{const call=async(n,a)=>{const r=await rpc(n,{p_code:code,p_token:tok()||'',...a});await pull();send('sync',{k:n});return r};
+  async addEntry(o){await rpc('hm_add_entry',{p_code:code,p_token:tok()||'',p_title:o.title,p_body:o.body,p_stamp:o.stamp});kick();await pull();send('sync',{k:'entry'})},
+  async addReply(id,o){await rpc('hm_add_reply',{p_code:code,p_token:tok()||'',p_entry:id,p_body:o.text,p_stamp:o.stamp});kick();await pull();send('sync',{k:'reply'})},
+  pushState:ep=>rpc('hm_push_state',{p_code:code,p_token:tok()||'',p_endpoint:ep||''}),
+  pushSave:o=>rpc('hm_push_save',{p_code:code,p_token:tok()||'',p_endpoint:o.endpoint,p_p256dh:o.p256dh,p_auth:o.auth,p_kinds:o.kinds||null,p_label:devLabel()}),
+  pushOff:ep=>rpc('hm_push_off',{p_code:code,p_token:tok()||'',p_endpoint:ep||''}),
+  async pushTest(){const r=await rpc('hm_push_test',{p_code:code,p_token:tok()||''});kick();return r},
+  async poke(){try{if(await rpc('hm_poke',{p_code:code,p_token:tok()||''}))kick()}catch(e){}},
+  ...(()=>{const call=async(n,a)=>{const r=await rpc(n,{p_code:code,p_token:tok()||'',...a});if(n==='hm_answer')kick();await pull();send('sync',{k:n});return r};
    return{
     answer:o=>call('hm_answer',{p_qday:o.qday,p_qid:o.qid,p_body:o.body,p_mood:o.mood}),
     talk:o=>call('hm_talk_add',{p_qday:o.qday,p_body:o.body}),
@@ -2556,6 +2583,7 @@ const editing=()=>{const a=document.activeElement,scr=$('scr');return!!(a&&scr.c
 function render(){const k=screen(),m=me(),scr=$('scr'),key=k+'|'+(k==='diary'?ui.tab:'');
  if(key===lastK&&editing()&&!ui.force){ui.deferred=true;return}
  ui.force=false;ui.deferred=false;
+ if(ui.pushAsk&&k==='diary'&&m&&!ui.sheet&&!ui.connecting){ui.pushAsk=false;setTimeout(()=>{if(!ui.sheet&&me())act.push()},700)}
  const nowLinked=S.ready&&linked();
  if(S.ready&&wasLinked===false&&nowLinked&&!ui.connecting){wasLinked=true;startConnect();return}
  if(S.ready&&nowLinked)wasLinked=true;else if(S.ready)wasLinked=false;
@@ -2623,6 +2651,7 @@ function canSave(){const sh=ui.sheet;if(!sh||!sh.stamp)return false;if(sh.type==
 function levelUp(i){if(screen()!=='diary')return;$('lv').innerHTML=`<div class="lv" role="dialog" aria-label="단계가 올랐어요"><div><div class="cp an-jump">${couple('cheer',{stage:i,prop:'diary',wear:S.x.wear})}</div><h3>${STG[i].n} 단계가 되었어요</h3><p>${STG[i].d}</p><button class="cta" type="button" data-act="lvok" style="width:180px">좋아!</button></div></div>`}
 function openMenu(){const m=me();let h=`<div class="shh"><b>설정</b>${m?`<span class="chip ${m[0]}">나 · ${NM[m]}</span>`:'<span class="chip g">구경 중</span>'}</div><div class="mlist">`;
  if(MODE==='local'&&m)h+=`<button type="button" data-act="swap">짝꿍 자리로 바꿔 보기</button><p>체험 모드에서 혼자 양쪽을 써 볼 수 있어요.</p>`;
+ if(m&&MODE==='live'&&B.pushState)h+=`<button type="button" data-act="push">알림 · ${LS.get('hm-push-on-'+CODE,false)?'켜짐':'꺼짐'}</button><p>짝꿍 소식, 오늘의 봉투, 기념일을 이 기기로 알려 드려요.</p>`;
  if(m&&MODE==='live'&&B.devices)h+=`<button type="button" data-act="devices">내 기기 · 다른 기기에서 열기</button><p>새 폰이나 홈 화면 앱에서도 같은 자리로 쓸 수 있어요. 기기는 3대까지예요.</p>`;
  if(m&&MODE==='live'&&B.key&&B.key())h+=`<div class="keybox"><small>내 자리 열쇠</small><b>${esc(fmtKey(B.key()))}</b></div><button type="button" data-act="copykey">열쇠 복사</button><p>폰을 바꾸면 이 열쇠로 같은 자리에 돌아올 수 있어요. 따로 메모해 두세요.</p>`;
  if(m)h+=ui.confirm==='release'?`<button type="button" class="warn" data-act="release2">정말 내려놓기 (일기는 그대로 남아요)</button>`:`<button type="button" data-act="release">이 기기에서 내 자리 내려놓기</button><p>${MODE==='live'?'이 기기만 빠져요. 연결된 다른 기기가 없으면 자리가 비고, 다음에 QR을 찍는 사람이 이 색을 받게 돼요.':'이 자리를 비워요. 다음에 QR을 찍는 사람이 이 색을 받게 돼요.'}</p>`;
@@ -2667,6 +2696,46 @@ const act={
  async wipe2(){closeSheet(true);toast('일기를 지우는 중…');try{await B.wipe();known.clear();knownR.clear();ui.guest=false;toast('새 일기를 시작할 수 있어요')}catch(e){toast('지우지 못했어요')}render()},
  mkqr(){ui.newCode=newCode();render();scrollTo(0,0)},
  openc(el,e){e&&e.preventDefault();const c=okCode(el.dataset.c);if(c)location.href=navURL(c)},
+ async push(){const m=me();if(!m||MODE!=='live'||!B.pushState)return;clearInterval(ui.lkT);ui.confirm=null;ui.sheet={type:'push'};
+  const head=`<div class="shh"><b>알림</b><span class="chip ${m[0]}">${NM[m]}</span></div>`,cl=`<button class="ghost" type="button" data-act="close" style="width:100%">닫기</button>`,L=h=>openLayer(head+h+cl,'알림');
+  if(ENV.inapp){L(`<p class="lead">카카오톡, 인스타그램 같은 앱 안에서는 알림을 받을 수 없어요.</p><div class="howto" style="margin:0 0 12px"><ol><li>화면 구석의 ⋯ 메뉴에서 '다른 브라우저로 열기'를 눌러요.</li><li>${ENV.ios?'사파리':'크롬'}에서 설정 → 알림을 다시 눌러요.</li></ol></div><button class="ghost" type="button" data-act="copy" data-c="${CODE}" style="width:100%;margin-bottom:8px">링크 복사</button>`);return}
+  if(ENV.ios&&!ENV.app){const ready=!!params.get('app');
+   L(`<div class="pkhero">${ICON_HEART}</div><p class="lead">아이폰은 하트모리를 홈 화면에 추가해야 알림을 받을 수 있어요.</p>
+   <div class="howto" style="margin:0 0 12px"><ol>${ready?`<li><b>준비됐어요.</b> 아래 공유 버튼 <b>⬆︎</b>을 눌러요.</li><li><b>홈 화면에 추가</b> → <b>추가</b>를 눌러요.</li><li>홈 화면의 하트모리를 열면 내 자리 그대로 열리고 알림 켜기가 나와요. 10분 안에 해 주세요.</li>`:`<li>아래 '홈 화면용 준비하기'를 눌러요.</li><li>공유 버튼 → 홈 화면에 추가를 눌러요.</li><li>홈 화면의 하트모리를 열고 알림을 켜요.</li>`}</ol></div>
+   ${ready?`<button class="link" type="button" data-act="pushapp" style="display:block;margin:0 auto 8px">10분이 지났다면 다시 준비하기</button>`:`<button class="cta" type="button" data-act="pushapp" style="margin-bottom:8px">홈 화면용 준비하기</button><p class="fine">iOS 16.4 이상에서 쓸 수 있어요. 홈 화면 앱은 기기 한 대로 따로 연결돼요.</p>`}`);return}
+  if(!ENV.push){L(`<p class="lead">이 브라우저는 알림을 지원하지 않아요.</p><p class="fine">안드로이드는 크롬, 컴퓨터는 크롬·엣지·사파리, 아이폰은 iOS 16.4 이상에서 홈 화면 앱으로 쓸 수 있어요.</p>`);return}
+  if(Notification.permission==='denied'){LS.set('hm-push-on-'+CODE,false);L(`<p class="lead">이 기기에서 하트모리 알림이 막혀 있어요.</p><div class="howto" style="margin:0 0 12px"><ol>${ENV.ios?'<li>설정 앱 → 알림 → 하트모리를 켜요.</li>':'<li>주소창 왼쪽 자물쇠나 설정 아이콘을 눌러요.</li><li>알림을 허용으로 바꾼 뒤 새로고침해요.</li>'}</ol></div>`);return}
+  L(`<p class="lead" style="text-align:center">불러오는 중…</p>`);
+  let sub=null,st=null;try{sub=await curSub();st=await B.pushState(sub?sub.endpoint:'')}catch(e){}
+  if(!ui.sheet||ui.sheet.type!=='push')return;
+  const on=!!(sub&&st&&st.on&&Notification.permission==='granted');LS.set('hm-push-on-'+CODE,on);
+  const pt=st&&st.partner?`<p class="fine" style="text-align:center">${NM[OT[m]]}도 알림을 켜 두었어요.</p>`:`<p class="fine" style="text-align:center">${NM[OT[m]]}은 아직 알림을 안 켰어요. 같이 켜면 서로 바로 알 수 있어요.</p>`;
+  if(!on){L(`<div class="pkhero">${ICON_HEART}</div><p class="lead" style="text-align:center">짝꿍이 봉투에 답하거나 새 추억을 남기면 바로 알려 드려요.</p>
+   <ul class="pkst">${PUSH_KINDS.map(([,n,d])=>`<li><b>${n}</b>${d}</li>`).join('')}</ul>
+   <button class="cta" type="button" data-act="pushon" id="pon" style="margin-bottom:8px">알림 켜기</button>
+   <p class="fine">밤 10시부터 아침 8시까지는 조용히 기다렸다가 아침에 알려 드려요. 하루에 많아야 세 번이에요.</p>${pt}`);return}
+  const K=new Set(Array.isArray(st.kinds)?st.kinds:PUSH_KINDS.map(x=>x[0]));
+  L(`<p class="lead" style="margin:0 0 10px">이 기기 알림이 켜져 있어요. 받을 알림을 골라요.</p>
+  <div class="pks">${PUSH_KINDS.map(([k,n,d])=>`<label class="pk"><input type="checkbox" data-pk="${k}"${K.has(k)?' checked':''}><span><b>${n}</b><small>${d}</small></span></label>`).join('')}</div>
+  ${pt}<div class="row2"><button class="ghost" type="button" data-act="pushtest">테스트 알림</button><button class="ghost" type="button" data-act="pushoff">이 기기 알림 끄기</button></div>`)},
+ async pushapp(){if(!B||!B.linkMake)return;let r;try{r=await B.linkMake()}catch(e){toast(errMsg(e,'준비하지 못했어요'));return}
+  const k=normK(r&&r.link);if(k.length!==8)return;location.replace(HERE+'?c='+CODE+'&app='+k+'&push=1')},
+ async pushon(el){if(ui.busy)return;const m=me();if(!m)return;let perm;
+  try{perm=Notification.requestPermission()}catch(e){perm=Promise.resolve(Notification.permission)}
+  ui.busy=true;if(el){el.disabled=true;el.textContent='켜는 중…'}
+  try{const p=await perm;if(p!=='granted'){ui.busy=false;act.push();if(p!=='denied')toast('알림을 허용해야 받을 수 있어요');return}
+   await swReg();const reg=await navigator.serviceWorker.ready;let key=await pushKey(),sub=await reg.pushManager.getSubscription();
+   if(sub){const o=sub.options&&sub.options.applicationServerKey;if(o&&b64u(o)!==key){await sub.unsubscribe().catch(()=>{});sub=null}}
+   if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(key)});
+   const j=sub.toJSON(),ks=j.keys||{};await B.pushSave({endpoint:j.endpoint,p256dh:ks.p256dh,auth:ks.auth});
+   LS.set('hm-push-on-'+CODE,true);B.pushTest().catch(()=>{});toast('알림을 켰어요. 곧 테스트 알림이 와요')}
+  catch(e){toast(errMsg(e,'알림을 켜지 못했어요. 잠시 후 다시 해 주세요'))}
+  ui.busy=false;act.push()},
+ async pushtest(){try{const ok=await B.pushTest();toast(ok?'테스트 알림을 보냈어요':'이 기기 알림이 꺼져 있어요')}catch(e){toast(errMsg(e,'보내지 못했어요'))}},
+ async pushoff(){try{const s=await curSub();await B.pushOff(s?s.endpoint:'');LS.set('hm-push-on-'+CODE,false);toast('이 기기 알림을 껐어요')}catch(e){toast(errMsg(e,'끄지 못했어요'))}act.push()},
+ async pushkinds(){const L=$('lay').querySelectorAll('input[data-pk]'),kinds=[...L].filter(x=>x.checked).map(x=>x.dataset.pk);
+  try{const s=await curSub();if(!s)throw new Error('push_key');const j=s.toJSON(),ks=j.keys||{};await B.pushSave({endpoint:j.endpoint,p256dh:ks.p256dh,auth:ks.auth,kinds});toast(kinds.length?'알림 설정을 바꿨어요':'모든 알림을 껐어요')}
+  catch(e){toast(errMsg(e,'바꾸지 못했어요'));act.push()}},
  move(){ui.move={k:'',busy:false};render();scrollTo(0,0)},
  unmove(){ui.move=null;render()},
  async movein(){const v=ui.move||{};if(v.busy)return;const k=normK($('mvk')&&$('mvk').value);if(k.length!==8){toast('8자리 옮기기 코드를 확인해 주세요');return}
@@ -2711,7 +2780,7 @@ const act={
  qback(){ui.qday=null;ui.force=true;render()},
  answer(el){const qd=el.dataset.q;openSheet({type:'answer',qday:qd,qid:qidFor(qd),stamp:null})},
  async nudge(){const m=me(),qd=qdayNow(),k='hm-nudge-'+CODE+'-'+qd,n=LS.get(k,0);if(n>=3){toast('콕 찌르기는 하루 세 번까지예요');return}
-  LS.set(k,n+1);B.ping(m,{kind:'nudge',t:nowT()}).catch(()=>{});toast(`${subj(OT[m])} 콕 찔렀어요`);ui.force=true;render()},
+  LS.set(k,n+1);B.ping(m,{kind:'nudge',t:nowT()}).catch(()=>{});if(B.poke)B.poke();toast(`${subj(OT[m])} 콕 찔렀어요`);ui.force=true;render()},
  async talk(el){const i=$('tk'),v=(i&&i.value||'').trim().slice(0,60);if(!v)return;const qd=el.dataset.q;
   try{await B.talk({qday:qd,body:v});ui.draft.tk='';ui.force=true;render();const n=$('tk');if(n)n.focus()}catch(e){toast(errMsg(e,'보내지 못했어요'))}},
  qtime(){const m=me();if(!m)return;ui.sheet={type:'qtime'};
@@ -2786,12 +2855,13 @@ document.addEventListener('input',e=>{const id=e.target.id;if(id==='item'||id===
  if(id==='qt')$('lay').querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed','false'));
  if(id==='cd')$('lay').querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===e.target.value));
  if(ui.sheet&&$('sv'))$('sv').disabled=!canSave()});
+document.addEventListener('change',e=>{if(e.target.matches&&e.target.matches('input[data-pk]')){clearTimeout(ui.pkT);ui.pkT=setTimeout(()=>act.pushkinds(),400)}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing&&e.target.id==='tk'){e.preventDefault();const b=e.target.parentNode.querySelector('[data-act=talk]');if(b)act.talk(b)}});
 function metHint(s){if(!okDate(s))return'';const n=Math.round((today()-parse(s))/864e5)+1;return n<1?'미래 날짜는 고를 수 없어요':`이 날이 D+1이에요 · 오늘은 D+${n.toLocaleString()}`}
 function errMsg(e,d){const m=String(e&&e.message||'');
  if(/no_coins/.test(m))return'하트 조각이 모자라요';if(/already_answered/.test(m))return'이미 봉투에 답을 넣었어요';if(/qid_mismatch/.test(m))return'질문이 바뀌었어요. 새로고침해 주세요';
- if(/not_open/.test(m))return'둘 다 답해야 대화를 시작할 수 있어요';if(/too_many/.test(m))return'오늘은 더 남길 수 없어요';if(/bad_date/.test(m))return'날짜를 다시 확인해 주세요';
- if(/bad_link/.test(m))return'코드가 맞지 않거나 10분이 지났어요. 예전 기기에서 새 코드를 받아 주세요';
+ if(/not_open/.test(m))return'둘 다 답해야 대화를 시작할 수 있어요';if(/too_many(?!_devices)/.test(m))return'오늘은 더 보낼 수 없어요. 내일 다시 해 주세요';if(/bad_date/.test(m))return'날짜를 다시 확인해 주세요';
+ if(/bad_endpoint|push_key/.test(m))return'알림 서버에 연결하지 못했어요. 잠시 후 다시 해 주세요';if(/bad_link/.test(m))return'코드가 맞지 않거나 10분이 지났어요. 예전 기기에서 새 코드를 받아 주세요';
  if(/too_many_devices/.test(m))return'한 자리에는 기기를 3대까지 연결할 수 있어요. 쓰지 않는 기기를 먼저 빼 주세요';
  if(/other_seat/.test(m))return'이 기기는 이미 짝꿍 자리로 들어가 있어요';if(/no_storage/.test(m))return'이 브라우저는 저장이 막혀 있어요. 개인정보 보호 모드를 끄고 다시 해 주세요';
  if(/not_seated/.test(m))return'이 기기는 지금 자리가 없어요';if(/no_device/.test(m))return'이미 빠진 기기예요';
@@ -2811,7 +2881,14 @@ const urlCode=()=>{const c=(params.get('c')||'').trim().toLowerCase();if(c)retur
  const lk=normK(params.get('link'));
  if(lk&&MODE==='live'){ui.move={k:lk,busy:true};try{history.replaceState(null,'',navURL(null))}catch(e){}openCode(null);
   moveIn(lk).then(c=>location.replace(navURL(c))).catch(e=>{ui.move={k:lk,busy:false};render();toast(errMsg(e,'옮기지 못했어요. 잠시 후 다시 눌러 주세요'))});return}
- openCode(urlCode())})();
+ const ap=normK(params.get('app')),c0=okCode(urlCode());
+ if(ap&&c0&&ENV.app&&MODE==='live'&&!LS.get('hm-key-'+c0,null)){ui.move={k:ap,busy:true};openCode(null);
+  moveIn(ap).then(c=>{LS.set('hm-push-ask-'+c,1);location.replace(navURL(c))}).catch(e=>{ui.move={k:ap,busy:false};render();toast(errMsg(e,'홈 화면 앱으로 옮기지 못했어요. 사파리에서 다시 준비해 주세요'))});return}
+ if(MODE==='live'&&ENV.push)swReg().catch(()=>{});
+ openCode(urlCode());
+ if(CODE&&MODE==='live'){if(LS.get('hm-push-ask-'+CODE,0)){try{localStorage.removeItem('hm-push-ask-'+CODE)}catch(e){}ui.pushAsk=true}
+  else if(params.get('push')==='1'&&!ENV.app&&!LS.get('hm-push-on-'+CODE,false))ui.pushAsk=true}
+ const t0=params.get('t');if(CODE&&['home','q','cal','shop'].includes(t0)&&t0!=='home'){ui.tab=t0;ui.force=true;render()}else if(ui.pushAsk)render()})();
 }
 </script>
 </body>
