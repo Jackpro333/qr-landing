@@ -1777,6 +1777,15 @@ label.f{display:grid;gap:5px;font-size:13px;font-weight:700;color:var(--appsoft)
 .urlbox{font-size:12px;background:#fff;border:2px dashed #ecd7c8;border-radius:12px;padding:8px 10px;word-break:break-all;user-select:all;margin-bottom:10px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px}
 .keybox{background:#fff;border:2px dashed #e9c76a;border-radius:14px;padding:10px 14px;display:grid;gap:2px}.keybox small{font-size:12px;color:var(--appsoft)}.keybox b{font:700 18px ui-monospace,Menlo,monospace;letter-spacing:.04em;word-break:break-all}
+.devs{display:grid;gap:8px;margin-bottom:14px}
+.dev{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff;border:2px solid #efdccf;border-radius:14px;padding:10px 12px}
+.dev.me{border-color:var(--brown)}
+.dev span{display:grid;gap:2px;min-width:0}.dev b{font-size:14px}.dev small{font-size:12px;color:var(--appsoft)}
+.dev .ghost{min-height:36px;padding:0 14px;font-size:13px;flex:none}
+.ghost.warnb{border-color:#d9577a;color:#d9577a}
+.lkq{display:flex;justify-content:center;padding:8px 0 14px}
+.lkc{font:700 30px ui-monospace,Menlo,monospace;letter-spacing:.12em;text-align:center;user-select:all}
+.lkc.off{opacity:.3;text-decoration:line-through}
 .shopc{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;min-height:60px;padding:10px 18px;border:2px solid #f6cdd8;border-radius:18px;background:#fde5eb;color:inherit;text-decoration:none}
 .shopc span{display:grid;gap:2px;text-align:left}
 .shopc b{font-size:15px}
@@ -2168,6 +2177,17 @@ const rnd=(a,n)=>{const b=new Uint32Array(n);(window.crypto||{getRandomValues:x=
 const newCode=()=>rnd('abcdefghjkmnpqrstuvwxyz23456789',8);
 const newToken=()=>rnd('ABCDEFGHJKLMNPQRSTUVWXYZ23456789',20);
 const fmtKey=k=>(k||'').replace(/(.{5})(?=.)/g,'$1-');
+const normK=v=>String(v||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const fmtLink=k=>normK(k).replace(/^(.{4})(?=.)/,'$1-');
+const linkURL=k=>BASE+'?link='+normK(k);
+function devLabel(){const u=navigator.userAgent||'',app=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+ const os=/iPhone|iPod/.test(u)?'아이폰':/iPad/.test(u)||(/Macintosh/.test(u)&&navigator.maxTouchPoints>1)?'아이패드':/Android/.test(u)?'안드로이드':/Mac OS X|Macintosh/.test(u)?'맥':/Windows/.test(u)?'윈도우':'기기';
+ const br=app?'홈 화면 앱':/KAKAOTALK/i.test(u)?'카카오톡':/SamsungBrowser/.test(u)?'삼성 인터넷':/NAVER/.test(u)?'네이버':/EdgA?\/|EdgiOS/.test(u)?'엣지':/CriOS|Chrome\//.test(u)?'크롬':/FxiOS|Firefox/.test(u)?'파이어폭스':/Safari/.test(u)?'사파리':'브라우저';
+ return os+' · '+br}
+async function moveIn(raw){const k=normK(raw);if(k.length!==8)throw new Error('bad_link');if(!DB)throw new Error('offline');
+ const t=newToken(),{data,error}=await DB.rpc('hm_link_use',{p_link:k,p_token:t,p_label:devLabel()});if(error)throw new Error(error.message||'link');
+ const c=okCode(data&&data.code);if(!c)throw new Error('bad_link');LS.set('hm-key-'+c,t);
+ if(LS.get('hm-key-'+c,null)!==t)throw new Error('no_storage');return c}
 const known=new Set(),knownR=new Set();
 const me=()=>S.seats.pink===ME?'pink':S.seats.blue===ME?'blue':null;
 const subj=w=>NM[w]+'이';
@@ -2206,6 +2226,9 @@ function Supa(client,code){let h,ch=null,poll=0,alive=true,inF=false,again=false
    try{await rpc('hm_claim',{p_code:code,p_seat:s,p_token:t})}catch(e){if(/seat_taken/.test(e.message)){await pull();return false}throw e}
    await pull();send('sync',{k:'seat'});return true},
   async release(){await rpc('hm_release',{p_code:code,p_token:tok()||''});await pull();send('sync',{k:'seat'})},
+  devices:()=>rpc('hm_devices',{p_code:code,p_token:tok()||''}),
+  linkMake:()=>rpc('hm_link_make',{p_code:code,p_token:tok()||''}),
+  async devRemove(id){await rpc('hm_device_remove',{p_code:code,p_token:tok()||'',p_id:id});send('sync',{k:'seat'})},
   async createDiary(o){await rpc('hm_create',{p_code:code,p_token:tok()||'',p_item:o.item,p_met:o.met});await pull();send('sync',{k:'diary'})},
   async addEntry(o){await rpc('hm_add_entry',{p_code:code,p_token:tok()||'',p_title:o.title,p_body:o.body,p_stamp:o.stamp});await pull();send('sync',{k:'entry'})},
   async addReply(id,o){await rpc('hm_add_reply',{p_code:code,p_token:tok()||'',p_entry:id,p_body:o.text,p_stamp:o.stamp});await pull();send('sync',{k:'reply'})},
@@ -2302,13 +2325,13 @@ function screen(){if(!CODE)return'home';if(!S.ready)return'loading';const m=me()
 const hdr=(left,right)=>`<div class="hd">${left}<div class="r">${right||''}<button class="menu" type="button" data-act="menu" aria-label="설정">⋯</button></div></div>`;
 function vLoading(){return`<div class="center"><div class="cp an-sway">${couple('smile',{stage:1,prop:'qr'})}</div><p class="lead">${ui.setup?'하트모리 저장소가 아직 준비되지 않았어요.<br>Supabase SQL Editor에서 heartmori.sql을 먼저 실행해 주세요.':ui.slow?'아직 일기에 닿지 못했어요. 인터넷 연결을 확인하고 잠시 후 다시 열어 주세요.':'둘의 일기를 불러오는 중…'}</p></div>`}
 function vPick(){const tp=S.seats.pink,tb=S.seats.blue;
- if(ui.reclaim&&MODE==='live')return`<p class="brand">하트모리 커플 일기</p><div class="pickh"><h1 class="big">열쇠로 내 자리 찾기</h1><p class="lead">예전 폰의 ⋯ 메뉴 '내 자리 열쇠'에 있던 20자리를 넣어 주세요.</p></div>
-  <label class="f">내 자리 열쇠<input id="key" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK-LMNPQ-RSTUV"></label>
+ if(ui.reclaim&&MODE==='live')return`<p class="brand">하트모리 커플 일기</p><div class="pickh"><h1 class="big">내 자리 찾기</h1><p class="lead">예전 기기의 ⋯ 메뉴 '내 기기'에서 받은 8자리 옮기기 코드나, '내 자리 열쇠' 20자리를 넣어 주세요.</p></div>
+  <label class="f">옮기기 코드 또는 열쇠<input id="key" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD-EFGH"></label>
   <button class="cta" type="button" data-act="usekey" ${ui.busy?'disabled':''}>내 자리 찾기</button><button class="link" type="button" data-act="unreclaim" style="display:block;margin:10px auto">돌아가기</button>`;
  if(ui.reclaim||(!tp&&!tb))return`<p class="brand">하트모리 커플 일기</p>
   <div class="pickh"><h1 class="big">${ui.reclaim?'내 자리를 골라 주세요':'어떤 하트모리가 될까요?'}</h1><p class="lead">${ui.reclaim?'고른 자리에 있던 기기는 구경 모드가 돼요.':'한 사람이 고르면 짝꿍에게는 남은 색이 배정돼요.'}</p></div>
   <div class="picks">${W.map(w=>`<button type="button" class="pick ${w[0]}" data-act="claim" data-s="${w}"><span class="solo">${solo(w,{e:'happy',m:'smile',bl:1})}</span><b>${NM[w]}</b><small>${w==='pink'?'마음 표현이 솔직해요':'쑥스럽지만 다정해요'}</small><span class="go">${NM[w]}으로 할게요</span></button>`).join('')}</div>
-  ${ui.reclaim?`<button class="link" type="button" data-act="unreclaim" style="display:block;margin:10px auto">돌아가기</button>`:`<div class="howto"><ol><li>먼저 연 사람이 색을 고르고 우리 물건 이름을 적어요.</li><li>짝꿍도 같은 QR을 찍어요.</li><li>짝꿍에게는 남은 색이 배정되고, 둘의 일기가 이어져요.</li></ol></div>${MODE==='live'?`<button class="link" type="button" data-act="reclaim" style="display:block;margin:-10px auto 20px">폰을 바꿨어요 · 열쇠로 내 자리 찾기</button>`:''}`}`;
+  ${ui.reclaim?`<button class="link" type="button" data-act="unreclaim" style="display:block;margin:10px auto">돌아가기</button>`:`<div class="howto"><ol><li>먼저 연 사람이 색을 고르고 우리 물건 이름을 적어요.</li><li>짝꿍도 같은 QR을 찍어요.</li><li>짝꿍에게는 남은 색이 배정되고, 둘의 일기가 이어져요.</li></ol></div>${MODE==='live'?`<button class="link" type="button" data-act="reclaim" style="display:block;margin:-10px auto 20px">폰을 바꿨어요 · 코드나 열쇠로 내 자리 찾기</button>`:''}`}`;
  if(tp&&tb)return`<div class="center"><div class="cp an-sway">${couple('smile',{stage:1,prop:'qr'})}</div><h1 class="big">두 자리가 모두 찼어요</h1><p class="lead">이 일기는 이미 분홍과 파랑이 함께 쓰고 있어요.</p>
   ${S.diary?`<button class="cta" type="button" data-act="guest" style="width:220px;margin-top:8px">구경하기</button>`:''}<button class="link" type="button" data-act="reclaim">원래 내 자리였어요</button></div>`;
  const free=tp?'blue':'pink',taken=OT[free];
@@ -2317,7 +2340,7 @@ function vPick(){const tp=S.seats.pink,tb=S.seats.blue;
   <h1 class="big">나는 ${NM[free]}이에요</h1>
   <p class="lead">짝꿍이 먼저 ${NM[taken]}을 골랐어요.${S.diary?`<br>'${esc(S.diary.item)}' 일기가 기다리고 있어요.`:''}</p>
   <button class="cta ${free[0]}" type="button" data-act="claim" data-s="${free}" style="width:240px;margin-top:10px" ${ui.busy?'disabled':''}>${NM[free]}으로 시작하기</button>
-  ${S.diary?`<button class="link" type="button" data-act="guest">짝꿍이 아니라 구경만 할게요</button>`:''}${MODE==='live'?`<button class="link" type="button" data-act="reclaim">폰을 바꿨어요 · 열쇠로 내 자리 찾기</button>`:''}</div>`}
+  ${S.diary?`<button class="link" type="button" data-act="guest">짝꿍이 아니라 구경만 할게요</button>`:''}${MODE==='live'?`<button class="link" type="button" data-act="reclaim">폰을 바꿨어요 · 코드나 열쇠로 내 자리 찾기</button>`:''}</div>`}
 function qrSVG(text){if(typeof qrcode!=='function')return'<p class="muted" style="padding:30px 0">QR을 그리지 못했어요. 아래 링크를 써 주세요.</p>';
  const q=qrcode(0,'M');q.addData(text);q.make();const n=q.getModuleCount();let d='';
  for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))d+=`M${x},${y}h1v1h-1z`;
@@ -2330,7 +2353,14 @@ function qrPng(code){const q=qrcode(0,'M');q.addData(codeURL(code));q.make();con
  g.textAlign='center';g.font='700 44px Gaegu, "Noto Sans KR", sans-serif';g.fillText('하트모리 · 둘이 같이 찍어요',W2/2,W2+58);
  g.font='400 24px "Noto Sans KR", sans-serif';g.fillStyle='#8a7a70';g.fillText(code,W2/2,W2+98);return cv.toDataURL('image/png')}
 function qrCard(code){return`<div class="qrcard"><div class="cp an-sway">${couple('flutter',{stage:1,prop:'none',vb:'30 20 240 160'})}</div><div class="qrimg">${qrSVG(codeURL(code))}</div><b>둘이 같이 찍어요</b><code>${esc(code)}</code></div>`}
+function vMove(){const v=ui.move||{};
+ return`<p class="brand">하트모리 커플 일기</p><div class="pickh"><h1 class="big">다른 기기에서 옮겨오기</h1><p class="lead">예전 기기에서 ⋯ 메뉴 → '내 기기' → '다른 기기에서 열기'를 누르면<br>QR과 8자리 코드가 나와요. 10분 안에 넣어 주세요.</p></div>
+  <label class="f">옮기기 코드<input id="mvk" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="ABCD-EFGH" value="${esc(fmtLink(v.k||''))}"></label>
+  <button class="cta" type="button" data-act="movein" ${v.busy?'disabled':''}>${v.busy?'옮기는 중…':'내 자리 옮겨오기'}</button>
+  <button class="link" type="button" data-act="unmove" style="display:block;margin:10px auto">돌아가기</button>
+  <div class="howto"><ol><li>예전 기기의 일기와 추억은 그대로 남아요.</li><li>한 자리에 기기를 3대까지 연결할 수 있어요.</li><li>잃어버린 기기는 '내 기기'에서 뺄 수 있어요.</li></ol></div>`}
 function vHome(){const rec=LS.get('hm-recent',[]).filter(r=>okCode(r.c)).slice(0,6),nc=ui.newCode;
+ if(ui.move&&MODE==='live')return vMove();
  return`<p class="brand">하트모리 커플 일기</p>
  ${nc?`<div class="pickh" style="margin-bottom:8px"><h1 class="big">우리 커플 QR이에요</h1><p class="lead">둘이 이 QR 하나를 같이 찍으면<br>먼저 찍은 사람이 색을 고르고, 짝꿍은 남은 색이 돼요.</p></div>
   ${qrCard(nc)}<div class="urlbox">${esc(codeURL(nc))}</div>
@@ -2340,7 +2370,8 @@ function vHome(){const rec=LS.get('hm-recent',[]).filter(r=>okCode(r.c)).slice(0
  :`<div class="center" style="flex:0;padding:10px 0 16px"><div class="cp an-beat">${couple('flutter',{stage:1,prop:'qr'})}</div><h1 class="big">QR 하나를 둘이 같이</h1>
   <p class="lead">커플 QR을 만들고, 둘이 같은 QR을 찍으면<br>한 명은 분홍, 한 명은 파랑이 돼요.</p></div>
   <button class="cta" type="button" data-act="mkqr">새 커플 QR 만들기</button>
-  <a class="shopc" href="heartmori-shop.html${MODE==='local'?'?demo':''}"><span><b>하트모리 상점</b><small>우리 QR을 키링 · 스티커 · 카드로</small></span><i>→</i></a>`}
+  <a class="shopc" href="heartmori-shop.html${MODE==='local'?'?demo':''}"><span><b>하트모리 상점</b><small>우리 QR을 키링 · 스티커 · 카드로</small></span><i>→</i></a>
+  ${MODE==='live'?`<button class="link" type="button" data-act="move" style="display:block;margin:8px auto 0">다른 기기에서 쓰던 일기 옮겨오기</button>`:''}`}
  ${rec.length?`<p class="lh" style="margin-top:22px"><b>이 기기에서 연 일기</b></p><div class="recent">${rec.map(r=>`<a href="${esc(navURL(r.c))}">${esc(r.n||'이름 없는 일기')}<span>${r.c}</span></a>`).join('')}</div>`:'<div style="height:24px"></div>'}`}
 function pairHTML(m){const s=`<div class="solo" style="--pk-r:${m==='pink'?'7deg':'-7deg'}">${solo(m)}</div>`,q=`<div class="qbox">?</div>`;return`<div class="pair">${m==='pink'?s+q:q+s}</div>`}
 function vCreate(m){const d=ui.draft,def=today();const other=S.seats[OT[m]];
@@ -2592,8 +2623,9 @@ function canSave(){const sh=ui.sheet;if(!sh||!sh.stamp)return false;if(sh.type==
 function levelUp(i){if(screen()!=='diary')return;$('lv').innerHTML=`<div class="lv" role="dialog" aria-label="단계가 올랐어요"><div><div class="cp an-jump">${couple('cheer',{stage:i,prop:'diary',wear:S.x.wear})}</div><h3>${STG[i].n} 단계가 되었어요</h3><p>${STG[i].d}</p><button class="cta" type="button" data-act="lvok" style="width:180px">좋아!</button></div></div>`}
 function openMenu(){const m=me();let h=`<div class="shh"><b>설정</b>${m?`<span class="chip ${m[0]}">나 · ${NM[m]}</span>`:'<span class="chip g">구경 중</span>'}</div><div class="mlist">`;
  if(MODE==='local'&&m)h+=`<button type="button" data-act="swap">짝꿍 자리로 바꿔 보기</button><p>체험 모드에서 혼자 양쪽을 써 볼 수 있어요.</p>`;
+ if(m&&MODE==='live'&&B.devices)h+=`<button type="button" data-act="devices">내 기기 · 다른 기기에서 열기</button><p>새 폰이나 홈 화면 앱에서도 같은 자리로 쓸 수 있어요. 기기는 3대까지예요.</p>`;
  if(m&&MODE==='live'&&B.key&&B.key())h+=`<div class="keybox"><small>내 자리 열쇠</small><b>${esc(fmtKey(B.key()))}</b></div><button type="button" data-act="copykey">열쇠 복사</button><p>폰을 바꾸면 이 열쇠로 같은 자리에 돌아올 수 있어요. 따로 메모해 두세요.</p>`;
- if(m)h+=ui.confirm==='release'?`<button type="button" class="warn" data-act="release2">정말 내려놓기 (일기는 그대로 남아요)</button>`:`<button type="button" data-act="release">이 기기에서 내 자리 내려놓기</button><p>이 자리를 비워요. 다음에 QR을 찍는 사람이 이 색을 받게 돼요.</p>`;
+ if(m)h+=ui.confirm==='release'?`<button type="button" class="warn" data-act="release2">정말 내려놓기 (일기는 그대로 남아요)</button>`:`<button type="button" data-act="release">이 기기에서 내 자리 내려놓기</button><p>${MODE==='live'?'이 기기만 빠져요. 연결된 다른 기기가 없으면 자리가 비고, 다음에 QR을 찍는 사람이 이 색을 받게 돼요.':'이 자리를 비워요. 다음에 QR을 찍는 사람이 이 색을 받게 돼요.'}</p>`;
  else h+=`<button type="button" data-act="toPick">자리 고르는 화면으로</button>`;
  if(m&&S.diary&&v2ok())h+=`<button type="button" data-act="qtime">하트모리 타임 · ${qtimeTxt(S.x.qmin)}</button><button type="button" data-act="annivs">우리 기념일 관리</button>`;
  if(S.diary)h+=`<button type="button" data-act="exportTxt">추억 내려받기 (.txt)</button><p>같이 쓴 추억, 봉투 답, 기념일을 글 파일로 저장해요.</p>`;
@@ -2635,7 +2667,39 @@ const act={
  async wipe2(){closeSheet(true);toast('일기를 지우는 중…');try{await B.wipe();known.clear();knownR.clear();ui.guest=false;toast('새 일기를 시작할 수 있어요')}catch(e){toast('지우지 못했어요')}render()},
  mkqr(){ui.newCode=newCode();render();scrollTo(0,0)},
  openc(el,e){e&&e.preventDefault();const c=okCode(el.dataset.c);if(c)location.href=navURL(c)},
- async usekey(){const k=($('key').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(k.length<16){toast('열쇠 20자리를 확인해 주세요');return}ui.busy=true;render();
+ move(){ui.move={k:'',busy:false};render();scrollTo(0,0)},
+ unmove(){ui.move=null;render()},
+ async movein(){const v=ui.move||{};if(v.busy)return;const k=normK($('mvk')&&$('mvk').value);if(k.length!==8){toast('8자리 옮기기 코드를 확인해 주세요');return}
+  ui.move={k,busy:true};render();
+  try{const c=await moveIn(k);location.replace(navURL(c))}catch(e){ui.move={k,busy:false};render();toast(errMsg(e,'옮기지 못했어요. 잠시 후 다시 눌러 주세요'))}},
+ async devices(){if(!B||!B.devices||!me())return;clearInterval(ui.lkT);
+  openLayer(`<div class="shh"><b>내 기기</b></div><p class="lead" style="text-align:center">불러오는 중…</p>`,'내 기기');
+  let d;try{d=await B.devices()}catch(e){closeSheet(true);toast(errMsg(e,'기기 목록을 불러오지 못했어요'));return}
+  const L=Array.isArray(d&&d.list)?d.list:[],max=d&&d.max||3,full=L.length>=max;ui.devN=L.length;
+  openLayer(`<div class="shh"><b>내 기기</b><span class="chip ${me()[0]}">${L.length}/${max}대</span></div>
+  <div class="devs">${L.map(x=>`<div class="dev${x.me?' me':''}"><span><b>${esc(x.label||'기기')}</b><small>${x.me?'지금 이 기기 · ':''}${fmtS(iso(new Date(x.t)))} 연결</small></span>${x.me?'':ui.confirm==='dev:'+x.id?`<button class="ghost warnb" type="button" data-act="devdel2" data-id="${esc(x.id)}">정말 빼기</button>`:`<button class="ghost" type="button" data-act="devdel" data-id="${esc(x.id)}">빼기</button>`}</div>`).join('')}</div>
+  ${full?`<p class="fine">기기가 가득 찼어요. 쓰지 않는 기기를 빼면 새 기기를 연결할 수 있어요.</p>`:`<button class="cta" type="button" data-act="linkmake">다른 기기에서 열기</button><p class="fine">새 폰, 홈 화면 앱, 컴퓨터에서 같은 자리로 쓸 수 있어요.</p>`}
+  <button class="ghost" type="button" data-act="close" style="width:100%">닫기</button>`,'내 기기')},
+ devdel(el){ui.confirm='dev:'+el.dataset.id;act.devices()},
+ async devdel2(el){try{await B.devRemove(el.dataset.id);toast('그 기기를 뺐어요. 그 기기는 이제 구경만 할 수 있어요')}catch(e){toast(errMsg(e,'빼지 못했어요'))}ui.confirm=null;act.devices()},
+ async linkmake(){if(!B||!B.linkMake)return;clearInterval(ui.lkT);let r;try{r=await B.linkMake()}catch(e){toast(errMsg(e,'코드를 만들지 못했어요'));return}
+  const k=normK(r&&r.link),exp=+(r&&r.expires)||Date.now()+6e5;if(k.length!==8)return;
+  openLayer(`<div class="shh"><b>다른 기기에서 열기</b><span class="chip g" id="lkt">10:00</span></div>
+  <div class="lkq"><div class="qrimg">${qrSVG(linkURL(k))}</div></div>
+  <div class="lkc" id="lkc">${esc(fmtLink(k))}</div>
+  <div class="howto" style="margin:10px 0 12px"><ol><li>새 기기 카메라로 위 QR을 찍으면 바로 내 자리로 열려요.</li><li>QR을 찍기 어려우면 새 기기에서 하트모리 첫 화면의 '다른 기기에서 쓰던 일기 옮겨오기'에 코드를 넣어요.</li><li>10분 안에 한 번만 쓸 수 있어요. 다른 사람에게 보여 주지 마세요.</li></ol></div>
+  <div class="row2"><button class="ghost" type="button" data-act="copylink" data-k="${k}">코드 복사</button><button class="ghost" type="button" data-act="devices">기기 목록</button></div>
+  <button class="link" type="button" data-act="close" style="display:block;margin:4px auto 0">닫기</button>`,'다른 기기에서 열기');
+  const n0=ui.devN||0;let i=0;
+  const tick=async()=>{const el=$('lkt');if(!el){clearInterval(ui.lkT);return}const s=Math.max(0,Math.round((exp-Date.now())/1000));
+   el.textContent=s?`${Math.floor(s/60)}:${p2(s%60)}`:'시간 지남';
+   if(!s){clearInterval(ui.lkT);const c=$('lkc');if(c)c.classList.add('off');el.insertAdjacentHTML('afterend','<button class="ghost" type="button" data-act="linkmake" style="margin-left:auto;min-height:32px">새 코드</button>');return}
+   if(++i%3===0&&B&&B.devices){try{const d=await B.devices();const n=Array.isArray(d&&d.list)?d.list.length:0;if(n>n0&&$('lkt')){clearInterval(ui.lkT);toast('새 기기가 연결됐어요');act.devices()}}catch(e){}}};
+  ui.lkT=setInterval(tick,1000);tick()},
+ async copylink(el){try{await navigator.clipboard.writeText(fmtLink(el.dataset.k));toast('코드를 복사했어요')}catch(e){toast('복사가 막혀 있어요. 코드를 직접 적어 주세요')}},
+ async usekey(){const k=($('key').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(k.length===8){ui.busy=true;render();try{const c=await moveIn(k);location.replace(navURL(c))}catch(e){ui.busy=false;render();toast(errMsg(e,'옮기지 못했어요'))}return}
+  if(k.length<16){toast('8자리 코드나 20자리 열쇠를 확인해 주세요');return}ui.busy=true;render();
   let ok=false;try{ok=await B.recover(k)}catch(e){}ui.busy=false;if(ok){ui.reclaim=false;ui.guest=false;toast('내 자리로 돌아왔어요')}else toast('열쇠가 이 QR과 맞지 않아요');render()},
  async copykey(){try{await navigator.clipboard.writeText(fmtKey(B.key()));toast('열쇠를 복사했어요')}catch(e){toast('복사가 막혀 있어요. 열쇠를 직접 적어 두세요')}},
  png(el){const c=okCode(el.dataset.c);if(!c||typeof qrcode!=='function')return;const a=document.createElement('a');a.href=qrPng(c);a.download='heartmori-'+c+'.png';document.body.appendChild(a);a.click();a.remove()},
@@ -2727,6 +2791,10 @@ function metHint(s){if(!okDate(s))return'';const n=Math.round((today()-parse(s))
 function errMsg(e,d){const m=String(e&&e.message||'');
  if(/no_coins/.test(m))return'하트 조각이 모자라요';if(/already_answered/.test(m))return'이미 봉투에 답을 넣었어요';if(/qid_mismatch/.test(m))return'질문이 바뀌었어요. 새로고침해 주세요';
  if(/not_open/.test(m))return'둘 다 답해야 대화를 시작할 수 있어요';if(/too_many/.test(m))return'오늘은 더 남길 수 없어요';if(/bad_date/.test(m))return'날짜를 다시 확인해 주세요';
+ if(/bad_link/.test(m))return'코드가 맞지 않거나 10분이 지났어요. 예전 기기에서 새 코드를 받아 주세요';
+ if(/too_many_devices/.test(m))return'한 자리에는 기기를 3대까지 연결할 수 있어요. 쓰지 않는 기기를 먼저 빼 주세요';
+ if(/other_seat/.test(m))return'이 기기는 이미 짝꿍 자리로 들어가 있어요';if(/no_storage/.test(m))return'이 브라우저는 저장이 막혀 있어요. 개인정보 보호 모드를 끄고 다시 해 주세요';
+ if(/not_seated/.test(m))return'이 기기는 지금 자리가 없어요';if(/no_device/.test(m))return'이미 빠진 기기예요';
  if(/PGRST202|42883|Could not find the function/.test(m))return'Supabase에 새 heartmori.sql을 먼저 실행해 주세요';return d}
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('lay').classList.contains('on'))closeSheet()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&ui.sheet&&me())B.typing(me(),{on:false,t:nowT()}).catch(()=>{})});
@@ -2739,7 +2807,11 @@ function openCode(code){if(B&&B.stop)B.stop();clearTimeout(slowT);clearTimeout(u
  slowT=setTimeout(()=>{if(!S.ready){ui.slow=true;render()}},10000);render()}
 const urlCode=()=>{const c=(params.get('c')||'').trim().toLowerCase();if(c)return c;try{return decodeURIComponent((location.hash||'').slice(1)).toLowerCase()}catch(e){return''}};
 (()=>{if(!DEMO&&window.supabase&&CONFIG.SUPABASE_URL&&CONFIG.SUPABASE_ANON_KEY){try{DB=window.supabase.createClient(CONFIG.SUPABASE_URL,CONFIG.SUPABASE_ANON_KEY);MODE='live'}catch(e){DB=null}}
- if(!DB)MODE='local';OWNER=false;setMode();openCode(urlCode())})();
+ if(!DB)MODE='local';OWNER=false;setMode();
+ const lk=normK(params.get('link'));
+ if(lk&&MODE==='live'){ui.move={k:lk,busy:true};try{history.replaceState(null,'',navURL(null))}catch(e){}openCode(null);
+  moveIn(lk).then(c=>location.replace(navURL(c))).catch(e=>{ui.move={k:lk,busy:false};render();toast(errMsg(e,'옮기지 못했어요. 잠시 후 다시 눌러 주세요'))});return}
+ openCode(urlCode())})();
 }
 </script>
 </body>

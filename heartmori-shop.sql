@@ -968,6 +968,8 @@ begin
         select jsonb_agg(jsonb_build_object(
           'code', x.code, 'item', x.item, 'met', to_char(x.met, 'YYYY-MM-DD'), 'by', x.created_by,
           'pink', x.pink_hash is not null, 'blue', x.blue_hash is not null,
+          'pink_n', (select count(*) from hm_seat_devices d where d.code = x.code and d.seat = 'pink'),
+          'blue_n', (select count(*) from hm_seat_devices d where d.code = x.code and d.seat = 'blue'),
           'created', extract(epoch from x.created_at) * 1000, 'diary', extract(epoch from x.diary_at) * 1000,
           'entries', (select count(*) from hm_entries e where e.code = x.code),
           'answers', (select count(*) from hm_answers a where a.code = x.code),
@@ -992,14 +994,11 @@ set search_path = public
 as $$
 begin
   perform hm_admin_guard();
-  if p_seat = 'pink' then
-    update hm_couples set pink_hash = null where code = p_code;
-  elsif p_seat = 'blue' then
-    update hm_couples set blue_hash = null where code = p_code;
-  else
-    raise exception 'bad_seat';
-  end if;
-  if not found then raise exception 'no_couple'; end if;
+  if p_seat not in ('pink', 'blue') then raise exception 'bad_seat'; end if;
+  if not exists (select 1 from hm_couples where code = p_code) then raise exception 'no_couple'; end if;
+  delete from hm_seat_devices where code = p_code and seat = p_seat;
+  delete from hm_seat_links where code = p_code and seat = p_seat;
+  perform hm_seat_sync(p_code, p_seat);
 end;
 $$;
 

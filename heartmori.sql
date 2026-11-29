@@ -96,6 +96,35 @@ create table if not exists public.hm_capsules (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.hm_seat_devices (
+  id uuid primary key default gen_random_uuid(),
+  code text not null references public.hm_couples(code) on delete cascade,
+  seat text not null check (seat in ('pink', 'blue')),
+  token_hash text not null,
+  label text not null default '' check (char_length(label) <= 40),
+  created_at timestamptz not null default now(),
+  unique (code, token_hash)
+);
+
+create table if not exists public.hm_seat_links (
+  link_hash text primary key,
+  code text not null references public.hm_couples(code) on delete cascade,
+  seat text not null check (seat in ('pink', 'blue')),
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+insert into public.hm_seat_devices (code, seat, token_hash, label)
+select code, 'pink', pink_hash, '처음 연 기기' from public.hm_couples where pink_hash is not null
+on conflict (code, token_hash) do nothing;
+
+insert into public.hm_seat_devices (code, seat, token_hash, label)
+select code, 'blue', blue_hash, '처음 연 기기' from public.hm_couples where blue_hash is not null
+on conflict (code, token_hash) do nothing;
+
+create index if not exists hm_seat_devices_seat_idx on public.hm_seat_devices (code, seat, created_at);
+create index if not exists hm_seat_links_seat_idx on public.hm_seat_links (code, seat);
 create index if not exists hm_answers_code_idx on public.hm_answers (code, qday desc);
 create index if not exists hm_talk_code_idx on public.hm_talk (code, qday, created_at);
 create index if not exists hm_gifts_code_idx on public.hm_gifts (code, created_at);
@@ -111,6 +140,8 @@ alter table public.hm_checkins enable row level security;
 alter table public.hm_gifts enable row level security;
 alter table public.hm_annivs enable row level security;
 alter table public.hm_capsules enable row level security;
+alter table public.hm_seat_devices enable row level security;
+alter table public.hm_seat_links enable row level security;
 
 revoke all on public.hm_couples from anon, authenticated;
 revoke all on public.hm_entries from anon, authenticated;
@@ -121,6 +152,8 @@ revoke all on public.hm_checkins from anon, authenticated;
 revoke all on public.hm_gifts from anon, authenticated;
 revoke all on public.hm_annivs from anon, authenticated;
 revoke all on public.hm_capsules from anon, authenticated;
+revoke all on public.hm_seat_devices from anon, authenticated;
+revoke all on public.hm_seat_links from anon, authenticated;
 
 create or replace function public.hm_hash(p text)
 returns text
@@ -155,10 +188,37 @@ set search_path = public
 as $$
   select case
     when char_length(coalesce(p_token, '')) < 16 then null
-    when c.pink_hash = hm_hash(p_token) then 'pink'
-    when c.blue_hash = hm_hash(p_token) then 'blue'
+    else (select d.seat from hm_seat_devices d where d.code = p_code and d.token_hash = hm_hash(p_token))
   end
-  from hm_couples c where c.code = p_code
+$$;
+
+create or replace function public.hm_seat_sync(p_code text, p_seat text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v text;
+begin
+  select d.token_hash into v from hm_seat_devices d
+  where d.code = p_code and d.seat = p_seat order by d.created_at, d.id limit 1;
+  if p_seat = 'pink' then
+    update hm_couples set pink_hash = v where code = p_code;
+  else
+    update hm_couples set blue_hash = v where code = p_code;
+  end if;
+end;
+$$;
+
+create or replace function public.hm_link_code()
+returns text
+language sql
+volatile
+as $$
+  select string_agg(substr('ABCDEFGHJKLMNPQRSTUVWXYZ23456789', get_byte(x.b, i) % 32 + 1, 1), '' order by i)
+  from (select sha256(convert_to(gen_random_uuid()::text || gen_random_uuid()::text, 'UTF8')) b) x,
+       generate_series(0, 7) i
 $$;
 
 create or replace function public.hm_item_cost(p_item text)
@@ -292,6 +352,8 @@ begin
     update hm_couples set blue_hash = hm_hash(p_token) where code = p_code and blue_hash is null;
   end if;
   if not found then raise exception 'seat_taken'; end if;
+  delete from hm_seat_devices where code = p_code and seat = p_seat;
+  insert into hm_seat_devices (code, seat, token_hash, label) values (p_code, p_seat, hm_hash(p_token), '처음 연 기기');
   return p_seat;
 end;
 $$;
@@ -306,11 +368,109 @@ declare
   v_seat text := hm_seat_of(p_code, p_token);
 begin
   if v_seat is null then raise exception 'not_seated'; end if;
-  if v_seat = 'pink' then
-    update hm_couples set pink_hash = null where code = p_code;
-  else
-    update hm_couples set blue_hash = null where code = p_code;
+  delete from hm_seat_devices where code = p_code and token_hash = hm_hash(p_token);
+  perform hm_seat_sync(p_code, v_seat);
+end;
+$$;
+
+create or replace function public.hm_devices(p_code text, p_token text)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_seat text := hm_seat_of(p_code, p_token);
+begin
+  if v_seat is null then raise exception 'not_seated'; end if;
+  return jsonb_build_object(
+    'seat', v_seat,
+    'max', 3,
+    'list', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'id', d.id, 'label', d.label, 't', hm_ms(d.created_at), 'me', d.token_hash = hm_hash(p_token)
+      ) order by d.created_at, d.id)
+      from hm_seat_devices d where d.code = p_code and d.seat = v_seat
+    ), '[]'::jsonb)
+  );
+end;
+$$;
+
+create or replace function public.hm_device_remove(p_code text, p_token text, p_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_seat text := hm_seat_of(p_code, p_token);
+begin
+  if v_seat is null then raise exception 'not_seated'; end if;
+  if exists (select 1 from hm_seat_devices where id = p_id and token_hash = hm_hash(p_token)) then
+    raise exception 'is_me';
   end if;
+  delete from hm_seat_devices where id = p_id and code = p_code and seat = v_seat;
+  if not found then raise exception 'no_device'; end if;
+  perform hm_seat_sync(p_code, v_seat);
+end;
+$$;
+
+create or replace function public.hm_link_make(p_code text, p_token text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_seat text := hm_seat_of(p_code, p_token);
+  v_link text;
+  v_exp timestamptz := now() + interval '10 minutes';
+begin
+  if v_seat is null then raise exception 'not_seated'; end if;
+  if (select count(*) from hm_seat_devices where code = p_code and seat = v_seat) >= 3 then
+    raise exception 'too_many_devices';
+  end if;
+  delete from hm_seat_links
+  where (code = p_code and seat = v_seat and used_at is null) or expires_at < now() - interval '1 day';
+  v_link := hm_link_code();
+  insert into hm_seat_links (link_hash, code, seat, expires_at) values (hm_hash(v_link), p_code, v_seat, v_exp);
+  return jsonb_build_object('link', v_link, 'expires', hm_ms(v_exp));
+end;
+$$;
+
+create or replace function public.hm_link_use(p_link text, p_token text, p_label text)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_link text := upper(regexp_replace(coalesce(p_link, ''), '[^A-Za-z0-9]', '', 'g'));
+  v_label text := left(trim(coalesce(p_label, '')), 40);
+  v_have text;
+  r hm_seat_links;
+begin
+  if char_length(coalesce(p_token, '')) < 16 then raise exception 'bad_token'; end if;
+  if v_link !~ '^[A-Z0-9]{8}$' then raise exception 'bad_link'; end if;
+  select * into r from hm_seat_links where link_hash = hm_hash(v_link) for update;
+  if not found or r.used_at is not null or r.expires_at < now() then raise exception 'bad_link'; end if;
+  v_have := hm_seat_of(r.code, p_token);
+  if v_have = r.seat then
+    update hm_seat_links set used_at = now() where link_hash = r.link_hash;
+    return jsonb_build_object('code', r.code, 'seat', r.seat, 'already', true);
+  end if;
+  if v_have is not null then raise exception 'other_seat'; end if;
+  if not exists (select 1 from hm_seat_devices where code = r.code and seat = r.seat) then
+    raise exception 'bad_link';
+  end if;
+  if (select count(*) from hm_seat_devices where code = r.code and seat = r.seat) >= 3 then
+    raise exception 'too_many_devices';
+  end if;
+  insert into hm_seat_devices (code, seat, token_hash, label)
+  values (r.code, r.seat, hm_hash(p_token), case when v_label = '' then '새 기기' else v_label end);
+  update hm_seat_links set used_at = now() where link_hash = r.link_hash;
+  return jsonb_build_object('code', r.code, 'seat', r.seat, 'already', false);
 end;
 $$;
 
@@ -583,6 +743,12 @@ $$;
 
 revoke all on function public.hm_seat_of(text, text) from public, anon, authenticated;
 revoke all on function public.hm_coins(text) from public, anon, authenticated;
+revoke all on function public.hm_seat_sync(text, text) from public, anon, authenticated;
+revoke all on function public.hm_link_code() from public, anon, authenticated;
+grant execute on function public.hm_devices(text, text) to anon, authenticated;
+grant execute on function public.hm_device_remove(text, text, uuid) to anon, authenticated;
+grant execute on function public.hm_link_make(text, text) to anon, authenticated;
+grant execute on function public.hm_link_use(text, text, text) to anon, authenticated;
 grant execute on function public.hm_answer(text, text, text, int, text, text) to anon, authenticated;
 grant execute on function public.hm_talk_add(text, text, text, text) to anon, authenticated;
 grant execute on function public.hm_set_qtime(text, text, int) to anon, authenticated;
