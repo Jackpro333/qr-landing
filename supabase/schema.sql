@@ -111,10 +111,28 @@ create table if not exists public.mf_tickets (
   expires_at timestamptz not null
 );
 
+create table if not exists public.mf_orders (
+  id uuid primary key default gen_random_uuid(),
+  no text unique not null,
+  pack text not null check (pack in ('nemori', 'heartmori', 'moriting')),
+  qty int not null check (qty between 1 and 20),
+  amount int not null check (amount > 0),
+  name text not null,
+  phone text not null,
+  address text not null,
+  payer text not null,
+  note text not null default '',
+  status text not null default 'wait' check (status in ('wait', 'paid', 'sent', 'cancel')),
+  created_at timestamptz not null default now(),
+  paid_at timestamptz,
+  sent_at timestamptz
+);
+create index if not exists mf_orders_created_idx on public.mf_orders (created_at desc);
+
 do $$
 declare t text;
 begin
-  foreach t in array array['mf_tags','mf_seats','mf_tokens','mf_spaces','mf_memos','mf_wishes','mt_profiles','mt_matches','mf_reports','mf_admins','mf_tickets'] loop
+  foreach t in array array['mf_tags','mf_seats','mf_tokens','mf_spaces','mf_memos','mf_wishes','mt_profiles','mt_matches','mf_reports','mf_admins','mf_tickets','mf_orders'] loop
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
   end loop;
@@ -642,6 +660,44 @@ begin
 end $$;
 
 
+create or replace function public.mf_pack_price(p_pack text) returns int
+language sql immutable as $$
+  select case p_pack when 'nemori' then 3900 when 'heartmori' then 5900 when 'moriting' then 4900 end
+$$;
+
+create or replace function public.mf_order(p_pack text, p_qty int, p_name text, p_phone text, p_address text, p_payer text default '', p_note text default '')
+returns jsonb
+language plpgsql volatile security definer set search_path = public, extensions as $$
+declare
+  price int := mf_pack_price(p_pack);
+  q int := coalesce(p_qty, 0);
+  nm text := left(btrim(coalesce(p_name, '')), 20);
+  ph text := regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g');
+  ad text := left(btrim(coalesce(p_address, '')), 200);
+  py text := left(coalesce(nullif(btrim(coalesce(p_payer, '')), ''), btrim(coalesce(p_name, ''))), 20);
+  nt text := left(btrim(coalesce(p_note, '')), 200);
+  n text;
+  tries int := 0;
+  o mf_orders;
+begin
+  if price is null then raise exception 'pack'; end if;
+  if q < 1 or q > 20 then raise exception 'qty'; end if;
+  if nm = '' then raise exception 'order_name'; end if;
+  if ph !~ '^0[0-9]{8,10}$' then raise exception 'order_phone'; end if;
+  if char_length(ad) < 5 then raise exception 'order_address'; end if;
+  if (select count(*) from mf_orders where created_at > now() - interval '1 minute') >= 20 then raise exception 'slow'; end if;
+  loop
+    n := to_char(now() at time zone 'Asia/Seoul', 'MMDD') || '-' || upper(mf_rand(4));
+    exit when not exists (select 1 from mf_orders where no = n);
+    tries := tries + 1;
+    if tries > 10 then raise exception 'slow'; end if;
+  end loop;
+  insert into mf_orders (no, pack, qty, amount, name, phone, address, payer, note)
+  values (n, p_pack, q, price * q, nm, ph, ad, py, nt)
+  returning * into o;
+  return jsonb_build_object('no', o.no, 'pack', o.pack, 'qty', o.qty, 'amount', o.amount, 'payer', o.payer, 'created_at', o.created_at);
+end $$;
+
 create or replace function public.ad_whoami() returns boolean
 language sql stable security definer set search_path = public as $$ select mf_is_admin() $$;
 
@@ -703,7 +759,8 @@ begin
     'waiting', (select coalesce(jsonb_object_agg(gender, n), '{}'::jsonb) from (select gender, count(*) n from mt_profiles where state = 'waiting' group by gender) w),
     'matches', (select count(*) from mt_matches where ended_at is null),
     'liked', (select count(*) from mt_matches where a_like and b_like),
-    'reports', (select count(*) from mf_reports where not done));
+    'reports', (select count(*) from mf_reports where not done),
+    'orders', (select count(*) from mf_orders where status = 'wait'));
 end $$;
 
 create or replace function public.ad_reports() returns jsonb
@@ -747,13 +804,43 @@ begin
 end $$;
 
 
+create or replace function public.ad_orders(p_status text default 'all', p_limit int default 100, p_offset int default 0) returns jsonb
+language plpgsql stable security definer set search_path = public, extensions as $$
+declare r jsonb; total int;
+begin
+  if not mf_is_admin() then raise exception 'admin'; end if;
+  select count(*) into total from mf_orders where p_status = 'all' or status = p_status;
+  select coalesce(jsonb_agg(to_jsonb(x) order by x.created_at desc), '[]'::jsonb) into r from (
+    select * from mf_orders where p_status = 'all' or status = p_status
+    order by created_at desc
+    limit least(greatest(p_limit, 1), 500) offset greatest(p_offset, 0)) x;
+  return jsonb_build_object('rows', r, 'total', total);
+end $$;
+
+create or replace function public.ad_order_set(p_id uuid, p_status text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare o mf_orders;
+begin
+  if not mf_is_admin() then raise exception 'admin'; end if;
+  if p_status not in ('wait', 'paid', 'sent', 'cancel') then raise exception 'status'; end if;
+  update mf_orders set status = p_status,
+    paid_at = case when p_status in ('paid', 'sent') then coalesce(paid_at, now()) when p_status = 'wait' then null else paid_at end,
+    sent_at = case when p_status = 'sent' then coalesce(sent_at, now()) when p_status in ('wait', 'paid') then null else sent_at end
+  where id = p_id
+  returning * into o;
+  if o.id is null then raise exception 'order'; end if;
+  return to_jsonb(o);
+end $$;
+
+
 do $$
 declare f record;
   pub text[] := array[
     'mf_ping','mf_peek','mf_claim','mf_unlock','mf_bye','mf_pin','mf_profile','mf_load','mf_space_set',
     'mf_ticket','mf_ticket_ok','mf_post','mf_unpost','mf_buy','mf_wish','mf_mission','mf_wish_used','mf_wish_cancel',
     'mt_me','mt_find','mt_stop','mt_say','mt_like','mt_end',
-    'ad_whoami','ad_issue','ad_tags','ad_stats','ad_reports','ad_report_done','ad_ban'];
+    'mf_order',
+    'ad_whoami','ad_issue','ad_tags','ad_stats','ad_reports','ad_report_done','ad_ban','ad_orders','ad_order_set'];
 begin
   for f in
     select p.oid::regprocedure as sig, p.proname

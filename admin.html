@@ -11,7 +11,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Gowun+Dodum&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/mori.css?v=2">
+<link rel="stylesheet" href="assets/mori.css?v=3">
 <style>
 :root { --desk-w: 1120px; }
 body { background: var(--paper); }
@@ -55,6 +55,10 @@ body { background: var(--paper); }
 .report .log .t { color: var(--string-2); }
 .login { max-width: 420px; margin: 8vh auto 0; }
 .note-line { font-size: 13px; color: var(--ink-2); }
+.order-no { font: 700 26px/1 var(--hand); }
+.order-kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 16px; margin: 0; font-size: 15px; }
+.order-kv dt { color: var(--ink-2); }
+.order-kv dd { margin: 0; overflow-wrap: anywhere; }
 #print { display: none; }
 @media (min-width: 860px) {
   .grid2 { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); align-items: start; }
@@ -74,9 +78,9 @@ body { background: var(--paper); }
 <div class="desk" id="desk"><div class="loading"><p>관리실을 여는 중…</p></div></div>
 <div id="print" aria-hidden="true"></div>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="assets/config.js?v=2"></script>
-<script src="assets/art/manifest.js?v=2"></script>
-<script src="assets/mori.js?v=2"></script>
+<script src="assets/config.js?v=3"></script>
+<script src="assets/art/manifest.js?v=3"></script>
+<script src="assets/mori.js?v=3"></script>
 <script>
 (() => {
 "use strict";
@@ -151,7 +155,11 @@ function login(msgText) {
   (demo ? btn : email).focus();
 }
 
-let reportCount = 0;
+let reportCount = 0, orderCount = 0, orderFilter = "wait";
+const OSTATE = { wait: "입금 기다림", paid: "입금 확인", sent: "보냄", cancel: "취소" };
+const OCHIP = { wait: "chip pink", paid: "chip blue", sent: "chip leaf", cancel: "chip" };
+const phoneFmt = d => String(d || "").replace(/^(02)(\d{3,4})(\d{4})$/, "$1-$2-$3").replace(/^(0\d{2})(\d{3,4})(\d{4})$/, "$1-$2-$3");
+function counts() { rpc("ad_stats").then(s => { reportCount = s.reports || 0; orderCount = s.orders || 0; paintTabs(); }).catch(() => {}); }
 function open() {
   desk.replaceChildren(
     h("header", { class: "desk-top" },
@@ -162,24 +170,25 @@ function open() {
     h("div", { class: "desk-tabs", role: "tablist", "aria-label": "관리 메뉴", id: "tabs" }),
     h("main", { id: "panel", class: "panel", role: "tabpanel" }));
   show(tab);
-  rpc("ad_stats").then(s => { reportCount = s.reports || 0; paintTabs(); }).catch(() => {});
+  counts();
 }
 function paintTabs() {
-  const items = [["stats", "현황"], ["issue", "스티커 만들기"], ["tags", "스티커 목록"], ["reports", "신고"], ["settings", "설정"]];
+  const items = [["stats", "현황"], ["orders", "주문"], ["issue", "스티커 만들기"], ["tags", "스티커 목록"], ["reports", "신고"], ["settings", "설정"]];
   $("#tabs").replaceChildren(...items.map(([k, l]) => h("button", { type: "button", role: "tab", "aria-selected": String(tab === k), onclick: () => show(k) },
-    l, k === "reports" && reportCount ? h("span", { class: "count", text: String(reportCount) }) : null)));
+    l, k === "reports" && reportCount ? h("span", { class: "count", text: String(reportCount) }) : null,
+    k === "orders" && orderCount ? h("span", { class: "count", text: String(orderCount) }) : null)));
 }
 function show(k) {
   tab = k; paintTabs();
   const p = $("#panel");
   p.replaceChildren(h("div", { class: "loading" }, h("p", { text: "불러오는 중…" })));
-  ({ stats: vStats, issue: vIssue, tags: vTags, reports: vReports, settings: vSettings })[k](p);
+  ({ stats: vStats, orders: vOrders, issue: vIssue, tags: vTags, reports: vReports, settings: vSettings })[k](p);
 }
 
 async function vStats(p) {
   let s;
   try { s = await rpc("ad_stats"); } catch (e) { if (e.message !== "stop") p.replaceChildren(h("p", { class: "err", text: errText(e) })); return; }
-  reportCount = s.reports || 0; paintTabs();
+  reportCount = s.reports || 0; orderCount = s.orders || 0; paintTabs();
   const k = s.kinds || {};
   const kindStat = key => { const x = k[key] || { total: 0, used: 0 }; return h("div", { class: "stat" }, h("span", { text: KIND[key] + " 스티커" }), h("b", { text: x.used + " / " + x.total }), h("span", { text: "열린 것 / 만든 것" }), h("div", { class: "bar2" }, h("i", { style: { "--p": String(x.total ? x.used / x.total : 0) } }))); };
   const one = (label, v, sub) => h("div", { class: "stat" }, h("span", { text: label }), h("b", { text: String(v) }), sub ? h("span", { text: sub }) : null);
@@ -191,6 +200,8 @@ async function vStats(p) {
       one("대화 중인 짝", s.matches || 0),
       one("서로 하트", s.liked || 0, "연락처가 열린 짝"),
       one("처리할 신고", s.reports || 0)),
+    h("h2", { text: "주문" }),
+    h("div", { class: "stats" }, one("입금 기다리는 주문", s.orders || 0, "계좌이체 확인 전")),
     h("div", { class: "row" }, h("button", { class: "btn small", type: "button", onclick: () => show("stats") }, "새로고침")));
 }
 
@@ -367,6 +378,62 @@ function vTags(p) {
       h("div", { class: "field" }, h("label", { for: "fk" }, "종류"), kind),
       h("div", { class: "field" }, h("label", { for: "fs" }, "상태"), status),
       h("div", { class: "field grow" }, h("label", { for: "fq" }, "찾기"), q)),
+    body);
+  load();
+}
+
+function vOrders(p) {
+  const status = h("select", { id: "os" }, [["wait", "입금 기다림"], ["paid", "입금 확인"], ["sent", "보냄"], ["cancel", "취소"], ["all", "전체"]].map(([v, l]) => h("option", { value: v, selected: v === orderFilter }, l)));
+  const body = h("div", { class: "stack" });
+  status.addEventListener("change", () => { orderFilter = status.value; load(); });
+  const NEXT = {
+    wait: [["paid", "입금 확인", "primary"], ["cancel", "주문 취소", "ghost"]],
+    paid: [["sent", "보냄", "primary"], ["wait", "입금 전으로", "ghost"]],
+    sent: [["paid", "보내기 전으로", "ghost"]],
+    cancel: [["wait", "다시 열기", "ghost"]]
+  };
+  async function set(o, st, btn) {
+    if (st === "cancel" && !confirm(o.no + " 주문을 취소할까요?")) return;
+    await busy(btn, async () => {
+      try { await rpc("ad_order_set", { p_id: o.id, p_status: st }); toast(o.no + " 주문을 " + OSTATE[st] + " 상태로 바꿨어요", "check"); counts(); load(); }
+      catch (e) { if (e.message !== "stop") toast(errText(e)); }
+    });
+  }
+  function card(o) {
+    const item = Mori.SHOP[o.pack] || { name: o.pack };
+    const acts = (NEXT[o.status] || []).map(([st, label, cls]) => {
+      const b = h("button", { class: "btn small " + cls, type: "button" }, label);
+      b.addEventListener("click", () => set(o, st, b));
+      return b;
+    });
+    const copy = h("button", { class: "btn small ghost", type: "button", html: ICON.copy + "<span>배송 정보 복사</span>" });
+    copy.addEventListener("click", async () => {
+      const t = [o.name, phoneFmt(o.phone), o.address, o.note].filter(Boolean).join("\n");
+      try { await navigator.clipboard.writeText(t); toast("배송 정보를 복사했어요", "check"); } catch { prompt("배송 정보", t); }
+    });
+    return h("article", { class: "card stack order" },
+      h("div", { class: "row" }, h("b", { class: "order-no", text: o.no }), h("span", { class: OCHIP[o.status] || "chip", text: OSTATE[o.status] || o.status }), h("span", { class: "soft small", text: Mori.when(o.created_at) })),
+      h("dl", { class: "order-kv" },
+        h("dt", null, "주문"), h("dd", { text: item.name + " " + o.qty + "개" }),
+        h("dt", null, "금액"), h("dd", null, h("b", { text: Mori.won(o.amount) })),
+        h("dt", null, "입금자명"), h("dd", { text: o.payer }),
+        h("dt", null, "받는 분"), h("dd", { text: o.name + ", " + phoneFmt(o.phone) }),
+        h("dt", null, "주소"), h("dd", { text: o.address }),
+        o.note ? [h("dt", null, "요청"), h("dd", { text: o.note })] : null),
+      h("div", { class: "row" }, acts, copy));
+  }
+  async function load() {
+    body.replaceChildren(h("p", { class: "soft", text: "불러오는 중…" }));
+    let r;
+    try { r = await rpc("ad_orders", { p_status: orderFilter, p_limit: 200, p_offset: 0 }); }
+    catch (e) { if (e.message !== "stop") body.replaceChildren(h("p", { class: "err", text: errText(e) })); return; }
+    if (!r.rows.length) { body.replaceChildren(h("div", { class: "card center stack" }, fig("nm-ppu", { w: "130px" }), h("p", { class: "soft", text: orderFilter === "wait" ? "입금을 기다리는 주문이 없어요." : "이 상태인 주문이 없어요." }))); return; }
+    body.replaceChildren(h("p", { class: "soft small", text: "모두 " + r.total + "건" + (r.total > r.rows.length ? ", 최근 " + r.rows.length + "건을 보여 줘요" : "") }), ...r.rows.map(card));
+  }
+  p.replaceChildren(
+    h("div", { class: "filters" }, h("div", { class: "field" }, h("label", { for: "os" }, "상태"), status),
+      h("button", { class: "btn small", type: "button", onclick: () => load() }, "새로고침")),
+    h("p", { class: "soft small", text: "입금자명과 금액이 통장 기록과 맞으면 입금 확인을 눌러 주세요." }),
     body);
   load();
 }

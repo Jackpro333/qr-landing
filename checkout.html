@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>스티커 팩 주문 · 모리 패밀리</title>
+<meta name="description" content="모리 패밀리 스티커 팩을 주문하고 계좌이체로 결제해요.">
+<meta name="theme-color" content="#fff6e3">
+<link rel="icon" href="assets/icons/home-192.png">
+<link rel="apple-touch-icon" href="assets/icons/home-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/mori.css?v=3">
+<style>
+body { background: var(--paper); }
+.site { max-width: 720px; margin: 0 auto; padding: 0 20px 56px; }
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 68px; }
+.mark { display: inline-flex; align-items: center; gap: 8px; text-decoration: none; font: 700 26px/1 var(--hand); white-space: nowrap; }
+.mark img { width: 38px; height: 38px; border-radius: 10px; }
+.back { padding: 8px; border-radius: var(--r-sm); text-decoration: none; font: 700 19px/1 var(--hand); color: var(--ink-2); white-space: nowrap; }
+.back:hover { color: var(--ink); background: var(--paper-2); }
+
+.head { display: grid; gap: 8px; padding: 8px 0 24px; }
+.head h1 { font-size: clamp(36px, 7vw, 52px); line-height: 1.05; overflow-wrap: break-word; min-width: 0; }
+.head p { color: var(--ink-2); max-width: 36ch; }
+
+.part { display: grid; gap: 16px; padding: 24px 0; border-top: 2px dashed var(--line-2); }
+.part > h2 { font-size: 28px; }
+
+.packs { display: grid; gap: 8px; }
+.packopt { position: relative; display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 16px 8px 8px; border: 2px solid var(--line-2); border-radius: var(--r-md); background: var(--white); cursor: pointer; }
+.packopt input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.packopt .fig { width: 64px; }
+.packopt b { display: block; font: 700 21px/1.15 var(--hand); }
+.packopt small { display: block; margin-top: 2px; color: var(--ink-2); font-size: 13px; }
+.packopt .cost { font: 700 22px/1 var(--hand); color: var(--string-2); white-space: nowrap; }
+.packopt:hover { border-color: var(--ink-3); }
+.packopt:has(input:checked) { border-color: var(--ink); background: var(--butter); }
+.packopt:has(input:focus-visible) { outline: 3px solid var(--blue-ink); outline-offset: 2px; }
+
+.qtyrow { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.qtyrow > span { font: 700 18px/1.2 var(--hand); }
+.qty { display: flex; align-items: center; gap: 8px; }
+.qty .btn { width: 48px; min-height: 48px; padding: 0; font: 700 28px/1 var(--hand); }
+.qty output { min-width: 44px; text-align: center; font: 700 30px/1 var(--hand); }
+.sum { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.sum span { color: var(--ink-2); }
+.sum b { font: 700 40px/1 var(--hand); color: var(--string-2); }
+
+.pay { display: grid; gap: 8px; padding: 20px; border-radius: var(--r-md); background: var(--paper-2); }
+.pay .bank { font: 700 20px/1.2 var(--hand); }
+.pay .acct { font: 700 clamp(26px, 7.4vw, 34px)/1.1 var(--hand); white-space: nowrap; }
+.pay .row { justify-content: space-between; }
+
+.kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 12px 20px; align-items: baseline; margin: 0; }
+.kv dt { color: var(--ink-2); font-size: 15px; }
+.kv dd { margin: 0; font: 700 24px/1.2 var(--hand); overflow-wrap: anywhere; }
+.kv dd.big { font-size: 34px; color: var(--string-2); }
+.kv dd.nowrap { white-space: nowrap; }
+
+@media (min-width: 640px) {
+  .site { padding-bottom: 72px; }
+  .part { padding: 32px 0; }
+}
+</style>
+</head>
+<body>
+<div id="mode"></div>
+<div class="site">
+  <header class="top">
+    <a class="mark" href="index.html"><img src="assets/icons/home-192.png" alt="" width="38" height="38">모리 패밀리</a>
+    <a class="back" href="index.html#packs">스티커 팩 보기</a>
+  </header>
+  <main id="app"><div class="loading"><p>주문서를 여는 중…</p></div></main>
+</div>
+<script src="assets/config.js?v=3"></script>
+<script src="assets/art/manifest.js?v=3"></script>
+<script src="assets/mori.js?v=3"></script>
+<script>
+(() => {
+"use strict";
+const { h, $, fig, errText, busy, toast, store, ICON, SHOP, won, CFG } = Mori;
+const app = $("#app");
+const KEYS = ["nemori", "heartmori", "moriting"];
+const BANK = CFG.BANK || {};
+const first = Mori.params.get("p");
+const S = { pack: KEYS.includes(first) ? first : KEYS[0], qty: 1 };
+const demoQ = () => (Mori.mode === "demo" && Mori.reason === "asked" ? "&demo" : "");
+
+function mount(...kids) { app.replaceChildren(...kids.flat().filter(Boolean)); }
+function head(title, text) { return h("div", { class: "head" }, h("h1", { text: title }), text ? h("p", { text }) : null); }
+function fatal(title, text) {
+  mount(head(title, text), h("div", { class: "row" }, h("a", { class: "btn primary", href: "index.html" }, "모리 패밀리 홈으로")));
+}
+
+async function boot() {
+  try { await Mori.init(); }
+  catch { return fatal("연결할 수 없어요", Mori.ERR.network); }
+  const bar = Mori.modeBar(); if (bar) $("#mode").replaceChildren(bar);
+  if (Mori.mode === "demo" && Mori.reason !== "asked") return fatal("지금은 주문을 받을 수 없어요", "서버에 연결되지 않았어요. 잠시 뒤에 다시 열어 주세요.");
+  const no = Mori.params.get("order");
+  const saved = no ? store.json("mf-order:" + no, null) : null;
+  if (saved) return done(saved);
+  orderForm();
+}
+
+function orderForm() {
+  const packs = h("div", { class: "packs", role: "radiogroup", "aria-label": "스티커 팩" }, KEYS.map(k => {
+    const it = SHOP[k];
+    const inp = h("input", { type: "radio", name: "pack", value: k, checked: k === S.pack, "aria-label": it.name + " " + won(it.price) });
+    inp.addEventListener("change", () => { S.pack = k; history.replaceState(null, "", "checkout.html?p=" + k + demoQ()); paint(); });
+    return h("label", { class: "packopt" }, inp, fig(it.art), h("span", null, h("b", { text: it.name }), h("small", { text: it.d })), h("span", { class: "cost", text: won(it.price) }));
+  }));
+
+  const count = h("output", { "aria-live": "polite" });
+  const minus = h("button", { class: "btn", type: "button", "aria-label": "하나 빼기", text: "−" });
+  const plus = h("button", { class: "btn", type: "button", "aria-label": "하나 더하기", text: "+" });
+  minus.addEventListener("click", () => { S.qty = Math.max(1, S.qty - 1); paint(); });
+  plus.addEventListener("click", () => { S.qty = Math.min(20, S.qty + 1); paint(); });
+  const total = h("b");
+
+  const field = (id, label, input, hint) => h("div", { class: "field" }, h("label", { for: id }, label), input, hint ? h("span", { class: "hint", text: hint }) : null);
+  const name = h("input", { id: "name", autocomplete: "name", maxlength: "20", required: true });
+  const phone = h("input", { id: "phone", type: "tel", inputmode: "tel", autocomplete: "tel", maxlength: "16", placeholder: "010-1234-5678", required: true });
+  const address = h("textarea", { id: "address", autocomplete: "street-address", maxlength: "200", placeholder: "도로명 주소와 동, 호수까지 적어 주세요", required: true });
+  const payer = h("input", { id: "payer", maxlength: "20", autocomplete: "off" });
+  const note = h("input", { id: "note", maxlength: "200", autocomplete: "off", placeholder: "예: 문 앞에 두고 가 주세요" });
+  const agree = h("input", { type: "checkbox", id: "agree" });
+  const msg = h("p", { class: "err", role: "alert" });
+  const btn = h("button", { class: "btn primary block", type: "submit" });
+
+  function paint() {
+    count.textContent = String(S.qty);
+    minus.disabled = S.qty <= 1;
+    plus.disabled = S.qty >= 20;
+    const sum = won(SHOP[S.pack].price * S.qty);
+    total.textContent = sum;
+    btn.textContent = sum + " 주문하기";
+  }
+  const bad = (text, el) => { msg.textContent = text; el.focus(); };
+
+  const form = h("form", { novalidate: true, onsubmit: async e => {
+    e.preventDefault(); msg.textContent = "";
+    const digits = phone.value.replace(/\D/g, "");
+    if (!name.value.trim()) return bad(Mori.ERR.order_name, name);
+    if (!/^0\d{8,10}$/.test(digits)) return bad(Mori.ERR.order_phone, phone);
+    if (address.value.trim().length < 5) return bad(Mori.ERR.order_address, address);
+    if (!agree.checked) return bad("주문 정보 쓰임에 동의해 주세요.", agree);
+    await busy(btn, async () => {
+      try {
+        const r = await Mori.rpc("mf_order", { p_pack: S.pack, p_qty: S.qty, p_name: name.value.trim(), p_phone: digits, p_address: address.value.trim(), p_payer: payer.value.trim(), p_note: note.value.trim() });
+        store.put("mf-order:" + r.no, r);
+        history.replaceState(null, "", "checkout.html?order=" + encodeURIComponent(r.no) + demoQ());
+        done(r);
+        window.scrollTo(0, 0);
+      } catch (err) { msg.textContent = errText(err); }
+    });
+  } },
+    h("section", { class: "part" }, h("h2", { text: "스티커 팩" }), packs,
+      h("div", { class: "qtyrow" }, h("span", { text: "수량" }), h("div", { class: "qty" }, minus, count, plus)),
+      h("div", { class: "sum" }, h("span", { text: "합계" }), total)),
+    h("section", { class: "part" }, h("h2", { text: "받는 분" }),
+      h("div", { class: "form" },
+        field("name", "이름", name),
+        field("phone", "연락처", phone, "배송 때문에 연락드릴 수 있어요."),
+        field("address", "주소", address),
+        field("note", "요청 사항 (선택)", note))),
+    h("section", { class: "part" }, h("h2", { text: "결제" }),
+      h("div", { class: "pay" },
+        h("span", { class: "soft", text: "계좌이체로 받아요" }),
+        h("span", { class: "bank", text: BANK.name }),
+        h("b", { class: "acct", text: BANK.number }),
+        BANK.holder ? h("span", { class: "soft small", text: "예금주 " + BANK.holder }) : null),
+      h("div", { class: "form" },
+        field("payer", "입금자명 (선택)", payer, "받는 분과 다르면 적어 주세요. 입금 확인에 써요."),
+        h("label", { class: "check", for: "agree" }, agree, h("span", { text: "주문 확인과 배송에만 이름, 연락처, 주소를 쓰는 데 동의해요." })),
+        msg, btn,
+        h("p", { class: "soft small", text: "주문하면 주문 번호와 입금할 금액을 알려 드려요. 입금이 확인되면 보내 드려요." }))));
+  paint();
+  mount(head("스티커 팩 주문", "팩과 수량을 고르고, 받을 곳을 적어 주세요."), form);
+}
+
+function done(o) {
+  const it = SHOP[o.pack] || { name: "스티커 팩" };
+  const copy = h("button", { class: "btn small", type: "button", html: ICON.copy + "<span>계좌번호 복사</span>" });
+  copy.addEventListener("click", async () => {
+    const n = String(BANK.number || "").replace(/\D/g, "");
+    try { await navigator.clipboard.writeText(n); toast("계좌번호를 복사했어요", "check"); } catch { prompt("계좌번호", n); }
+  });
+  mount(
+    head("주문을 받았어요", "아래 계좌로 입금해 주세요. 확인되면 바로 보내 드려요."),
+    h("section", { class: "part" },
+      h("div", { class: "pay" },
+        h("dl", { class: "kv" },
+          h("dt", null, "보낼 금액"), h("dd", { class: "big", text: won(o.amount) }),
+          h("dt", null, "은행"), h("dd", { text: BANK.name }),
+          h("dt", null, "계좌번호"), h("dd", { class: "nowrap", text: BANK.number }),
+          BANK.holder ? [h("dt", null, "예금주"), h("dd", { text: BANK.holder })] : null,
+          h("dt", null, "입금자명"), h("dd", { text: o.payer }),
+          h("dt", null, "주문 번호"), h("dd", { text: o.no })),
+        h("div", { class: "row" }, copy)),
+      h("p", { class: "soft", text: it.name + " " + o.qty + "개를 주문했어요. 입금자명이 다르면 확인이 늦어질 수 있어요." })),
+    h("div", { class: "row" },
+      h("a", { class: "btn primary", href: "index.html" }, "모리 패밀리 홈으로"),
+      h("a", { class: "btn line", href: "checkout.html?p=" + o.pack + demoQ() }, "하나 더 주문하기")));
+}
+
+boot();
+})();
+</script>
+</body>
+</html>

@@ -169,7 +169,14 @@
     photo: "사진을 올리지 못했어요.",
     kind: "이 페이지에서 열 수 없는 스티커예요.",
     network: "인터넷 연결을 확인하고 다시 시도해 주세요.",
-    count: "1개에서 200개까지 만들 수 있어요."
+    count: "1개에서 200개까지 만들 수 있어요.",
+    pack: "고를 수 없는 스티커 팩이에요.",
+    qty: "수량은 1개에서 20개까지예요.",
+    order_name: "받는 분 이름을 적어 주세요.",
+    order_phone: "연락처를 다시 확인해 주세요. 예: 010-1234-5678",
+    order_address: "받을 주소를 자세히 적어 주세요.",
+    order: "주문을 찾지 못했어요.",
+    status: "바꿀 수 없는 상태예요."
   };
   function errText(e) {
     const m = String((e && e.message) || e || "");
@@ -220,10 +227,16 @@
   };
 
   const PRICES = { clock: 40, mugs: 40, plant: 50, rug: 60, frame: 70, garland: 70, lamp: 80, table: 90, shelf: 120, sofa: 150, tv: 180, bed: 200, cat: 300, dog: 300, "th-sakura": 120, "th-sky": 120, "th-night": 160, "th-xmas": 200 };
+  const SHOP = {
+    nemori: { name: "네모리 기본 팩", price: 3900, art: "nm-smallqr", d: "큰 QR과 작은 QR 한 장씩, 꾸미기 스티커" },
+    heartmori: { name: "하트모리 커플 팩", price: 5900, art: "hm-pinkqr", d: "분홍과 파랑 QR 한 쌍과 꾸미기 스티커 8장" },
+    moriting: { name: "모리팅 팩", price: 4900, art: "hm-blueqr", d: "짝 찾기 QR 한 장과 꾸미기 스티커" }
+  };
+  const won = n => Number(n || 0).toLocaleString("ko-KR") + "원";
   const Demo = (() => {
     const KEY = "mf-demo-db-v1";
     let db = null;
-    const blank = () => ({ tags: {}, seats: {}, tokens: {}, spaces: {}, memos: [], wishes: [], mt: {}, matches: [], reports: [], tickets: {} });
+    const blank = () => ({ tags: {}, seats: {}, tokens: {}, spaces: {}, memos: [], wishes: [], mt: {}, matches: [], reports: [], tickets: {}, orders: [] });
     const get = () => db || (db = store.json(KEY, null) || blank());
     const save = () => { if (!store.put(KEY, db)) throw new Error("full"); };
     const fail = m => { throw new Error(m); };
@@ -539,7 +552,7 @@
         for (const t of Object.values(db.tags)) { if (t.bot) continue; const k = kinds[t.kind] || (kinds[t.kind] = { total: 0, used: 0 }); k.total++; if (t.claimed_at) k.used++; }
         const waiting = {};
         for (const p of Object.values(db.mt)) if (p.state === "waiting") waiting[p.gender] = (waiting[p.gender] || 0) + 1;
-        return { kinds, memos: db.memos.filter(m => !m.deleted).length, waiting, matches: db.matches.filter(m => !m.ended_at).length, liked: db.matches.filter(m => m.a_like && m.b_like).length, reports: db.reports.filter(r => !r.done).length };
+        return { kinds, orders: (db.orders || []).filter(o => o.status === "wait").length, memos: db.memos.filter(m => !m.deleted).length, waiting, matches: db.matches.filter(m => !m.ended_at).length, liked: db.matches.filter(m => m.a_like && m.b_like).length, reports: db.reports.filter(r => !r.done).length };
       },
       ad_reports() {
         get();
@@ -556,7 +569,33 @@
         if (p_ban && db.tags[r.target]) { db.tags[r.target].banned = true; if (db.mt[r.target]) db.mt[r.target].state = "idle"; }
         return true;
       },
-      ad_ban({ p_code, p_on }) { const t = get().tags[p_code]; if (t) t.banned = !!p_on; return !!t; }
+      ad_ban({ p_code, p_on }) { const t = get().tags[p_code]; if (t) t.banned = !!p_on; return !!t; },
+      mf_order({ p_pack, p_qty, p_name, p_phone, p_address, p_payer, p_note }) {
+        const d = get(), item = SHOP[p_pack];
+        if (!item) fail("pack");
+        const q = +p_qty; if (!(q >= 1 && q <= 20)) fail("qty");
+        const nm = txt(p_name, 20); if (!nm) fail("order_name");
+        const ph = String(p_phone || "").replace(/\D/g, ""); if (!/^0\d{8,10}$/.test(ph)) fail("order_phone");
+        const ad = txt(p_address, 200); if (ad.length < 5) fail("order_address");
+        const k = dayKey().slice(5).replace("-", ""), orders = d.orders || (d.orders = []);
+        const o = { id: uuid(), no: k + "-" + rid(4).toUpperCase(), pack: p_pack, qty: q, amount: item.price * q, name: nm, phone: ph, address: ad,
+          payer: txt(p_payer, 20) || nm, note: txt(p_note, 200), status: "wait", created_at: now(), paid_at: null, sent_at: null };
+        orders.push(o);
+        return { no: o.no, pack: o.pack, qty: o.qty, amount: o.amount, payer: o.payer, created_at: o.created_at };
+      },
+      ad_orders({ p_status = "all", p_limit = 100, p_offset = 0 }) {
+        const rows = (get().orders || []).filter(o => p_status === "all" || o.status === p_status).sort((a, b) => b.created_at.localeCompare(a.created_at));
+        return { total: rows.length, rows: rows.slice(p_offset, p_offset + p_limit) };
+      },
+      ad_order_set({ p_id, p_status }) {
+        if (!["wait", "paid", "sent", "cancel"].includes(p_status)) fail("status");
+        const o = (get().orders || []).find(x => x.id === p_id);
+        if (!o) fail("order");
+        o.status = p_status;
+        if (p_status === "paid" || p_status === "sent") o.paid_at = o.paid_at || now(); else if (p_status === "wait") o.paid_at = null;
+        if (p_status === "sent") o.sent_at = o.sent_at || now(); else if (p_status !== "cancel") o.sent_at = null;
+        return o;
+      }
     };
     return {
       async rpc(name, args) {
@@ -574,7 +613,7 @@
   })();
 
   const Mori = {
-    mode: "demo", reason: "", ART, ICON, PRICES, CFG,
+    mode: "demo", reason: "", ART, ICON, PRICES, SHOP, won, CFG,
     $, $$, h, store, rid, uuid, still, params, sleep, clamp, josa, dayKey, dayNum, when, longDate,
     toast, sheet, sheetHead, busy, confetti, errText, ERR,
     async init() {
