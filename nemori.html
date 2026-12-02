@@ -1,0 +1,400 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>네모리 · 내 물건의 일기장</title>
+<meta name="description" content="오래 쓴 물건에 QR 스티커를 붙이고, 찍을 때마다 쪽지를 남겨요. 네모리가 쪽지를 대신 말해 줘요.">
+<meta name="theme-color" content="#fff6e3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="네모리">
+<link rel="manifest" href="nemori.webmanifest">
+<link rel="icon" href="assets/icons/nemori-192.png">
+<link rel="apple-touch-icon" href="assets/icons/nemori-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/mori.css">
+<style>
+:root { --cork: #e9c99a; --cork-2: #d9b07a; --cork-dot: #c99a63; --frame: #a8754a; --pin-red: #e0485a; --pin-blue: #6f9be0; --pin-gold: #f5c84c; }
+.tabs.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.tab[aria-current="page"] svg .fillme { fill: var(--leaf-2); }
+.hero { display: grid; gap: 8px; }
+.hero .speech { max-width: 340px; width: 100%; margin-inline: auto; }
+.stage-row { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; }
+.board {
+  position: relative;
+  border: 10px solid var(--frame);
+  border-radius: 18px;
+  padding: 24px 16px 20px;
+  background-color: var(--cork);
+  background-image: radial-gradient(var(--cork-dot) 1px, transparent 1.4px), radial-gradient(var(--cork-2) 1.2px, transparent 1.6px);
+  background-size: 9px 9px, 13px 13px;
+  background-position: 0 0, 4px 6px;
+  box-shadow: inset 0 2px 0 var(--shade-soft), var(--lift-2);
+}
+.board-head { display: flex; justify-content: space-between; align-items: center; margin: -8px 0 16px; }
+.board-head h2 { font-size: 22px; background: var(--card); padding: 2px 12px; border-radius: var(--r-sm); border: 2px solid var(--ink); }
+.board-head span { font-size: 13px; color: var(--ink); background: var(--veil); padding: 2px 8px; border-radius: var(--pill); }
+.board .notes { padding-right: 0; }
+.board .note .magnet { width: 22px; height: 22px; top: -10px; }
+.board-empty { display: grid; justify-items: center; gap: 8px; text-align: center; padding: 16px 8px 24px; }
+.board-empty b { font: 700 22px/1.2 var(--hand); background: var(--card); padding: 2px 12px; border-radius: var(--r-sm); }
+.board-empty span { font-size: 14px; background: var(--veil); padding: 2px 8px; border-radius: var(--pill); }
+.cta-dock { position: sticky; bottom: calc(84px + env(safe-area-inset-bottom, 0px)); z-index: 10; display: flex; justify-content: center; pointer-events: none; margin-top: -8px; }
+.cta-dock .btn { pointer-events: auto; box-shadow: var(--lift-2); }
+.more { display: flex; justify-content: center; margin-top: 16px; }
+.grow-track { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; align-items: end; }
+.grow-track div { display: grid; justify-items: center; gap: 4px; text-align: center; font: 700 15px/1.1 var(--hand); color: var(--ink-3); }
+.grow-track img { width: 100%; height: 76px; object-fit: contain; opacity: .4; }
+.grow-track .on { color: var(--ink); }
+.grow-track .on img { opacity: 1; }
+.grow-track .now img { transform: scale(1.12); }
+.seasons { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.seasons div { display: grid; justify-items: center; gap: 2px; font: 700 15px/1.1 var(--hand); }
+.seasons img { width: 100%; height: 80px; object-fit: contain; }
+.seasons .off img { opacity: .35; filter: grayscale(.6); }
+.seasons .off { color: var(--ink-3); }
+.menu-list { display: grid; gap: 8px; }
+.menu-list .btn { justify-content: flex-start; }
+</style>
+</head>
+<body>
+<div class="app" id="app" aria-live="polite"><div class="loading"><p>네모리를 깨우는 중…</p></div></div>
+<nav class="tabs three" id="tabs" hidden aria-label="네모리 메뉴"></nav>
+<script src="assets/config.js"></script>
+<script src="assets/art/manifest.js"></script>
+<script src="assets/mori.js"></script>
+<script>
+(() => {
+"use strict";
+const { h, $, toast, sheet, sheetHead, busy, errText, ICON, fig, speech, josa, dayKey, dayNum, when } = Mori;
+const PAGE = "nemori";
+const app = $("#app"), tabsEl = $("#tabs");
+
+const MOODS = [
+  { k: "bang", art: "nm-bang", label: "방긋" }, { k: "sin", art: "nm-sin", label: "신남" },
+  { k: "seol", art: "nm-seol", label: "설렘" }, { k: "gam", art: "nm-gam", label: "감동" },
+  { k: "geu", art: "nm-geu", label: "그리움" }, { k: "kkam", art: "nm-kkam", label: "깜짝" },
+  { k: "ppu", art: "nm-ppu", label: "뿌듯" }, { k: "eung", art: "nm-eung", label: "엉엉" }
+];
+const moodOf = k => MOODS.find(m => m.k === k) || MOODS[0];
+const STAGES = [
+  { min: 0, name: "씨앗", line: "물건 속에 씨앗이 심겼어요" },
+  { min: 1, name: "새싹", line: "첫 쪽지에 새싹이 났어요" },
+  { min: 5, name: "쑥쑥", line: "쪽지를 먹고 쑥쑥 자라요" },
+  { min: 15, name: "봉오리", line: "꽃봉오리가 맺혔어요" },
+  { min: 40, name: "활짝", line: "물건과 함께 활짝 피었어요" }
+];
+const SEASONS = [["spring", "봄", [3, 4, 5]], ["summer", "여름", [6, 7, 8]], ["autumn", "가을", [9, 10, 11]], ["winter", "겨울", [12, 1, 2]]];
+const season = () => { const m = +dayKey().slice(5, 7); return SEASONS.find(s => s[2].includes(m)); };
+const stageOf = n => STAGES.reduce((i, s, k) => (n >= s.min ? k : i), 0);
+const stageArt = i => (i === 4 ? "nm-" + season()[0] : "nm-g" + i);
+const NOTE_COLORS = ["butter", "mint", "peach", "pink", "blue", "lilac"];
+const PINS = ["var(--pin-red)", "var(--pin-blue)", "var(--pin-gold)", "var(--leaf)"];
+
+let S = { code: "", token: "", d: null, tab: "board", limit: 24, fresh: null };
+const args = (x = {}) => Object.assign({ p_code: S.code, p_side: "a", p_token: S.token }, x);
+const call = (name, x) => Mori.rpc(name, args(x));
+const item = () => (S.d && S.d.space.data.item) || "내 물건";
+
+function mount(...kids) { app.replaceChildren(...[Mori.modeBar()].concat(kids).flat().filter(Boolean)); }
+const screen = (...kids) => h("main", { class: "screen" }, kids);
+function fatal(title, text, actions) {
+  tabsEl.hidden = true; app.classList.remove("has-tabs");
+  mount(screen(h("div", { class: "wake" }, fig("nm-eung", { w: "190px" }), h("h1", { text: title }), h("p", { class: "soft", text }), actions || h("a", { class: "btn", href: "index.html" }, "모리 패밀리 홈으로"))));
+}
+function header(title) {
+  const since = S.d.space.data.since, n = dayNum(dayKey(new Date(S.d.space.created_at)));
+  return h("header", { class: "bar" },
+    h("div", { class: "grow" }, h("h1", { text: title }), h("p", { class: "sub", text: (since ? since + "부터 함께. " : "") + "붙인 지 " + n + "일째" })),
+    h("span", { class: "chip leaf", text: STAGES[stageOf(S.d.count)].name }));
+}
+function setTabs() {
+  const items = [["board", "쪽지판", ICON.board], ["grow", "자라기", ICON.spark], ["me", "설정", ICON.gear]];
+  tabsEl.replaceChildren(...items.map(([k, label, ic]) => h("button", {
+    class: "tab", type: "button", "aria-current": S.tab === k ? "page" : null,
+    onclick: () => { if (S.tab !== k) { S.tab = k; render(); scrollTo({ top: 0 }); } }
+  }, h("span", { html: ic }), label)));
+  tabsEl.hidden = false; app.classList.add("has-tabs");
+}
+
+async function boot() {
+  try { await Mori.init(); }
+  catch { return fatal("연결할 수 없어요", Mori.ERR.network, h("button", { class: "btn primary", type: "button", onclick: () => location.reload() }, "다시 시도")); }
+  let code = (Mori.params.get("t") || "").trim().toLowerCase();
+  if (!code) { const last = Mori.last.get(PAGE); if (last && last.code) { code = last.code; history.replaceState(null, "", Mori.pageUrl(PAGE, code)); } }
+  if (!code) return intro();
+  if (!/^[a-z0-9]{4,16}$/.test(code)) return fatal("QR을 알아보지 못했어요", "스티커 아래 코드를 확인해 주세요.");
+  S.code = code;
+  let peek;
+  try { peek = await Mori.rpc("mf_peek", { p_code: code }); } catch (e) { return fatal("열 수 없어요", errText(e)); }
+  if (!peek.kind) return fatal("처음 보는 QR이에요", Mori.ERR.unknown);
+  if (peek.banned) return fatal("멈춘 스티커예요", Mori.ERR.banned);
+  if (peek.kind !== PAGE) return location.replace(Mori.pageUrl(peek.kind, code));
+  S.token = Mori.seat.get(code, "a") || "";
+  if (S.token) {
+    try { await load(); Mori.last.set(PAGE, { code }); return start(); }
+    catch (e) { if (e.message !== "auth") return fatal("열 수 없어요", errText(e)); Mori.seat.clear(code, "a"); S.token = ""; }
+  }
+  if (!peek.sides.a) return setup();
+  unlock();
+}
+async function load() { S.d = await Mori.rpc("mf_load", args()); }
+function start() { setTabs(); render(); }
+
+function intro() {
+  tabsEl.hidden = true;
+  const code = h("input", { id: "code", placeholder: "예: k7m2qx9a", autocomplete: "off", autocapitalize: "off", spellcheck: "false" });
+  mount(screen(
+    h("div", { class: "wake" }, fig("nm-g1", { w: "180px", cls: "bob" }), h("h1", { text: "네모리" }),
+      h("p", { class: "soft", text: "오래 쓴 물건에 스티커를 붙이고 찍으면, 그 물건의 일기장이 열려요." })),
+    h("form", { class: "card form", onsubmit: e => { e.preventDefault(); const v = code.value.trim().toLowerCase().replace(/^#/, ""); if (v) location.href = Mori.pageUrl(PAGE, v); } },
+      h("div", { class: "field" }, h("label", { for: "code" }, "스티커 아래 코드"), code),
+      h("button", { class: "btn primary block", type: "submit" }, "일기장 열기")),
+    Mori.mode === "demo" ? h("div", { class: "card tint-butter stack center" },
+      h("h3", { text: "스티커 없이 먼저 써 보기" }),
+      h("p", { class: "soft small", text: "체험용 스티커를 하나 만들어요. 기록은 이 기기에만 남아요." }),
+      h("button", { class: "btn block", type: "button", onclick: () => { location.href = Mori.pageUrl(PAGE, Mori.demoIssue(PAGE)); } }, "체험용 일기장 만들기")) : null,
+    h("p", { class: "center" }, h("a", { class: "link", href: "index.html" }, "모리 패밀리 홈"))));
+}
+
+function setup() {
+  tabsEl.hidden = true;
+  const pin = Mori.pinPad();
+  const name = h("input", { id: "item", maxlength: "30", placeholder: "예: 할머니 재봉틀, 첫 월급 시계", autocomplete: "off" });
+  const since = h("input", { id: "since", maxlength: "20", placeholder: "예: 2019년 봄", autocomplete: "off" });
+  const msg = h("p", { class: "err", role: "alert" });
+  const btn = h("button", { class: "btn primary block", type: "submit" }, "일기장 만들기");
+  mount(screen(
+    h("div", { class: "wake" },
+      h("div", { class: "bubble say", text: "안녕! 이 물건에 살게 된 네모리야" }),
+      fig("nm-g0", { w: "170px", cls: "pop" }),
+      h("h1", { text: "처음 만났어요" })),
+    h("form", { class: "card form", onsubmit: async e => {
+      e.preventDefault(); msg.textContent = "";
+      if (!name.value.trim()) { msg.textContent = "어떤 물건인지 적어 주세요."; return name.focus(); }
+      if (pin.val().length !== 4) { msg.textContent = "비밀번호 숫자 4자리를 눌러 주세요."; return pin.focus(); }
+      await busy(btn, async () => {
+        try {
+          const r = await Mori.rpc("mf_claim", { p_code: S.code, p_side: "a", p_pin: pin.val(), p_profile: {}, p_space: { item: name.value.trim(), since: since.value.trim() } });
+          S.token = r.token; Mori.seat.set(S.code, "a", S.token); Mori.last.set(PAGE, { code: S.code });
+          await load(); start();
+        } catch (err) { msg.textContent = errText(err); }
+      });
+    } },
+      h("div", { class: "field" }, h("label", { for: "item" }, "어떤 물건이에요?"), name),
+      h("div", { class: "field" }, h("label", { for: "since" }, "언제부터 함께했어요? (선택)"), since),
+      h("div", { class: "field" }, h("span", { class: "lbl" }, "비밀번호 4자리"), pin.el, h("span", { class: "hint center", text: "다른 폰에서 열 때만 물어봐요." })),
+      msg, btn)));
+  name.focus();
+}
+
+function unlock() {
+  tabsEl.hidden = true;
+  const msg = h("p", { class: "err center", role: "alert" });
+  const pin = Mori.pinPad(async v => {
+    msg.textContent = "";
+    try {
+      const r = await Mori.rpc("mf_unlock", { p_code: S.code, p_side: "a", p_pin: v });
+      if (r.error === "pin") { msg.textContent = "비밀번호가 달라요. " + r.left + "번 더 시도할 수 있어요."; return pin.clear(); }
+      if (r.error === "locked") { msg.textContent = "여러 번 틀려서 " + Math.ceil(r.wait / 60) + "분 동안 잠겼어요."; return pin.clear(); }
+      if (r.error) { msg.textContent = errText(r.error); return; }
+      S.token = r.token; Mori.seat.set(S.code, "a", S.token); Mori.last.set(PAGE, { code: S.code });
+      await load(); start();
+    } catch (e) { msg.textContent = errText(e); }
+  });
+  mount(screen(h("div", { class: "wake" },
+    fig("nm-kkam", { w: "160px" }),
+    h("h1", { text: "누구의 물건인가요?" }),
+    h("p", { class: "soft", text: "이 폰에서는 처음 열어요. 일기장 비밀번호 4자리를 눌러 주세요." }),
+    pin.el, msg)));
+  pin.focus();
+}
+
+function render() {
+  if (!S.d) return;
+  setTabs();
+  mount(({ board: vBoard, grow: vGrow, me: vMe })[S.tab]());
+}
+function pinSvg(i) {
+  return h("span", { class: "magnet", "aria-hidden": "true", html: `<svg viewBox="-12 -12 24 24"><circle r="8" fill="${PINS[i % PINS.length]}" stroke="var(--ink)" stroke-width="1.8"/><circle cx="-2.5" cy="-2.5" r="2.4" fill="var(--white)" opacity=".7"/></svg>` });
+}
+function noteEl(m, i) {
+  const mood = moodOf(m.mood);
+  return h("button", { class: "note " + m.color + (m.id === S.fresh ? " fresh" : ""), type: "button", style: { "--tilt": [-2, 1.8, -1.2, 2.2, -1.6, 1][i % 6] + "deg" },
+    "aria-label": "쪽지: " + m.body.slice(0, 40), onclick: () => detail(m) },
+    pinSvg(i),
+    m.photo ? h("img", { class: "photo", src: Mori.photoUrl(m.photo), alt: "", loading: "lazy" }) : null,
+    h("span", { class: "txt", text: m.body }),
+    h("span", { class: "meta" }, h("span", { text: when(m.at) }), h("img", { class: "stamp", src: Mori.artSrc(mood.art), alt: mood.label })));
+}
+function vBoard() {
+  const memos = S.d.memos, st = stageOf(S.d.count), latest = memos[0];
+  const artName = latest ? moodOf(latest.mood).art : stageArt(st);
+  let text = latest ? latest.body : "안녕! " + josa(item(), "과", "와") + " 있었던 일을 들려줘";
+  if (text.length > 70) text = text.slice(0, 68) + "…";
+  const hero = h("section", { class: "hero", "aria-label": "오늘의 네모리" },
+    speech(artName, { text, whoLabel: latest ? when(latest.at) : null, max: "230px", cls: latest && latest.id === S.fresh ? "pop" : "bob" }),
+    h("div", { class: "stage-row" }, h("span", { class: "chip leaf", text: STAGES[st].name + " 네모리" }), h("span", { class: "chip", text: "쪽지 " + S.d.count + "장" })));
+  const list = memos.slice(0, S.limit);
+  const board = h("section", { class: "board", "aria-label": "쪽지판" },
+    h("div", { class: "board-head" }, h("h2", { text: "쪽지판" }), memos.length ? h("span", { text: "새 쪽지가 맨 위에 꽂혀요" }) : null),
+    list.length ? h("div", { class: "notes" }, list.map(noteEl))
+      : h("div", { class: "board-empty" }, fig("nm-g0", { w: "110px" }), h("b", { text: "아직 꽂힌 쪽지가 없어요" }), h("span", { text: "첫 쪽지를 남기면 새싹이 나요." })),
+    memos.length > S.limit ? h("div", { class: "more" }, h("button", { class: "btn small", type: "button", onclick: () => { S.limit += 24; render(); } }, "더 보기")) : null);
+  setTimeout(() => { S.fresh = null; }, 1200);
+  return [screen(header(item()), hero, board,
+    h("div", { class: "cta-dock" }, h("button", { class: "btn primary", type: "button", onclick: composer, html: ICON.plus + "<span>쪽지 남기기</span>" })))];
+}
+function detail(m) {
+  const mood = moodOf(m.mood);
+  sheet(close => {
+    const del = h("button", { class: "btn small ghost", type: "button", html: ICON.trash + "<span>떼어 내기</span>" });
+    let armed = 0;
+    del.addEventListener("click", async () => {
+      if (!armed) { armed = setTimeout(() => { armed = 0; del.lastChild.textContent = "떼어 내기"; }, 3000); del.lastChild.textContent = "한 번 더 누르면 떼어져요"; return; }
+      clearTimeout(armed);
+      await busy(del, async () => { try { await call("mf_unpost", { p_id: m.id }); await load(); close(); toast("쪽지를 떼어 냈어요"); render(); } catch (e) { toast(errText(e)); } });
+    });
+    return [sheetHead(Mori.longDate(m.at), close), h("div", { class: "stack" },
+      speech(mood.art, { text: m.body, max: "280px" }),
+      m.photo ? h("img", { src: Mori.photoUrl(m.photo), alt: "쪽지에 붙인 사진", style: { borderRadius: "14px", border: "5px solid var(--white)", boxShadow: "var(--lift)" } }) : null,
+      h("div", { class: "split" }, h("span", { class: "chip leaf", text: mood.label + " 도장" }), del))];
+  }, { label: "쪽지 자세히" });
+}
+function composer() {
+  let color = "butter", mood = "bang", photo = null;
+  sheet(close => {
+    const ta = h("textarea", { id: "body", maxlength: "400", placeholder: josa(item(), "과", "와") + " 오늘 있었던 일. 네모리가 대신 말해 줘요.", autofocus: true });
+    const count = h("span", { class: "hint", text: "0/400" });
+    ta.addEventListener("input", () => { count.textContent = ta.value.length + "/400"; });
+    const colors = h("div", { class: "colors", role: "radiogroup", "aria-label": "쪽지 색" }, NOTE_COLORS.map(c => h("button", { type: "button", class: "c-" + c, "aria-pressed": String(c === color), "aria-label": c,
+      onclick: e => { color = c; colors.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b === e.currentTarget))); } })));
+    const moods = h("div", { class: "moods", role: "radiogroup", "aria-label": "오늘의 도장" }, MOODS.map(m => h("button", { type: "button", class: "mood", "aria-pressed": String(m.k === mood),
+      onclick: e => { mood = m.k; moods.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b === e.currentTarget))); } }, h("img", { src: Mori.artSrc(m.art), alt: "" }), m.label)));
+    const prev = h("div");
+    const file = h("input", { type: "file", accept: "image/*", class: "sr", id: "ph" });
+    file.addEventListener("change", async () => {
+      const f = file.files && file.files[0]; file.value = "";
+      if (!f) return;
+      try { photo = await Mori.photo(f); prev.replaceChildren(h("div", { class: "row" }, h("img", { src: photo.data, alt: "붙일 사진", style: { width: "96px", borderRadius: "10px" } }), h("button", { class: "link", type: "button", onclick: () => { photo = null; prev.replaceChildren(); } }, "사진 빼기"))); }
+      catch { toast("이 사진은 붙일 수 없어요"); }
+    });
+    const msg = h("p", { class: "err", role: "alert" });
+    const btn = h("button", { class: "btn primary block", type: "submit" }, "쪽지판에 꽂기");
+    return [sheetHead("새 쪽지", close), h("form", { class: "form", onsubmit: async e => {
+      e.preventDefault(); msg.textContent = "";
+      if (!ta.value.trim()) { msg.textContent = "쪽지에 적을 말을 써 주세요."; return ta.focus(); }
+      await busy(btn, async () => {
+        try {
+          const before = stageOf(S.d.count);
+          const path = photo ? await Mori.uploadPhoto(S.code, "a", S.token, photo) : null;
+          const r = await call("mf_post", { p_body: ta.value.trim(), p_color: color, p_mood: mood, p_photo: path });
+          S.fresh = r.memo.id; await load(); close();
+          S.tab = "board"; render(); scrollTo({ top: 0, behavior: Mori.still ? "auto" : "smooth" });
+          toast("쪽지를 꽂았어요");
+          const after = stageOf(S.d.count);
+          if (after > before) setTimeout(() => levelUp(after), 900);
+        } catch (err) { msg.textContent = errText(err); }
+      });
+    } },
+      h("div", { class: "field" }, h("label", { for: "body" }, "쪽지"), ta, count),
+      h("div", { class: "field" }, h("span", { class: "lbl" }, "쪽지 색"), colors),
+      h("div", { class: "field" }, h("span", { class: "lbl" }, "오늘의 도장"), moods),
+      h("div", { class: "field" }, h("label", { class: "btn small", for: "ph", html: ICON.camera + "<span>사진 붙이기</span>" }), file, prev),
+      msg, btn)];
+  }, { label: "새 쪽지" });
+}
+function levelUp(i) {
+  Mori.confetti(26);
+  const wrap = h("div", { class: "levelup", role: "dialog", "aria-label": "네모리가 자랐어요" },
+    h("div", { class: "card" }, fig(stageArt(i), { w: "190px", cls: "pop" }), h("h2", { text: STAGES[i].name + " 네모리가 되었어요" }), h("p", { class: "soft", text: STAGES[i].line }),
+      h("button", { class: "btn primary", type: "button", onclick: () => wrap.remove() }, "좋아!")));
+  document.body.append(wrap);
+  wrap.querySelector("button").focus();
+}
+
+function vGrow() {
+  const n = S.d.count, st = stageOf(n), [sk] = season();
+  return [screen(header("자라기"),
+    h("div", { class: "hero" }, speech(stageArt(st), { text: st < 4 ? "쪽지를 " + (STAGES[st + 1].min - n) + "장 더 받으면 " + STAGES[st + 1].name + "!" : "활짝 피었어! 계절마다 옷을 갈아입어", max: "260px" })),
+    h("section", { class: "card stack" },
+      h("h2", { text: STAGES[st].name + " 단계" }),
+      h("p", { class: "soft small", text: STAGES[st].line + "." }),
+      h("div", { class: "grow-track" }, STAGES.map((s, i) => h("div", { class: (i <= st ? "on" : "") + (i === st ? " now" : "") }, h("img", { src: Mori.artSrc(i === 4 ? "nm-g4" : "nm-g" + i), alt: "" }), s.name))),
+      h("div", { class: "gauge", role: "progressbar", "aria-label": "다음 단계까지", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(Math.round(progress(n) * 100)) }, h("i", { style: { "--p": String(progress(n)) } }))),
+    h("section", { class: "card stack" },
+      h("h3", { text: "활짝 핀 네모리의 계절 옷" }),
+      h("p", { class: "soft small", text: st === 4 ? "지금은 " + season()[1] + " 옷을 입고 있어요." : "활짝 단계가 되면 계절마다 옷이 바뀌어요." }),
+      h("div", { class: "seasons" }, SEASONS.map(([k, l]) => h("div", { class: st === 4 && k === sk ? "" : "off" }, h("img", { src: Mori.artSrc("nm-" + k), alt: "" }), l)))),
+    h("section", { class: "card stack" },
+      h("h3", { text: "기분 도장" }),
+      h("p", { class: "soft small", text: "쪽지에 찍은 도장대로 네모리 표정이 바뀌어요." }),
+      h("div", { class: "moods" }, MOODS.map(m => h("div", { class: "mood" }, h("img", { src: Mori.artSrc(m.art), alt: "" }), m.label)))))];
+}
+function progress(n) {
+  const st = stageOf(n); if (st >= 4) return 1;
+  const a = STAGES[st].min, b = STAGES[st + 1].min;
+  return (n - a) / (b - a);
+}
+
+function vMe() {
+  const sp = S.d.space.data;
+  return [screen(header("설정"),
+    h("section", { class: "card stack" },
+      h("h3", { text: "물건 정보" }),
+      row("물건 이름", sp.item || "", () => editText("물건 이름", sp.item || "", 30, true, v => call("mf_space_set", { p_patch: { item: v } }))),
+      row("함께한 때", sp.since || "아직 안 적었어요", () => editText("언제부터 함께했어요?", sp.since || "", 20, false, v => call("mf_space_set", { p_patch: { since: v } })))),
+    h("section", { class: "menu-list" },
+      h("button", { class: "btn", type: "button", html: ICON.download + "<span>일기장 내려받기</span>", onclick: exportAll }),
+      h("button", { class: "btn", type: "button", html: ICON.lock + "<span>비밀번호 바꾸기</span>", onclick: changePin }),
+      h("button", { class: "btn ghost", type: "button", onclick: logout }, "이 폰에서 나가기")),
+    h("p", { class: "soft small center", text: "홈 화면에 추가하면 앱처럼 열려요." }))];
+}
+function row(label, value, onEdit) {
+  return h("div", { class: "split" }, h("span", null, h("span", { class: "soft small", text: label }), h("br"), h("b", { text: value })), h("button", { class: "btn small", type: "button", onclick: onEdit }, "바꾸기"));
+}
+function editText(title, value, max, required, save) {
+  sheet(close => {
+    const inp = h("input", { id: "ed", value, maxlength: String(max), autofocus: true });
+    const msg = h("p", { class: "err", role: "alert" });
+    const btn = h("button", { class: "btn primary block", type: "submit" }, "저장하기");
+    return [sheetHead(title, close), h("form", { class: "form", onsubmit: async e => {
+      e.preventDefault();
+      if (required && !inp.value.trim()) { msg.textContent = "비워 둘 수 없어요."; return; }
+      await busy(btn, async () => { try { S.d.space.data = await save(inp.value.trim()); close(); render(); toast("저장했어요", "check"); } catch (err) { msg.textContent = errText(err); } });
+    } }, h("div", { class: "field" }, h("label", { for: "ed", text: title }), inp), msg, btn)];
+  });
+}
+function changePin() {
+  sheet(close => {
+    const pin = Mori.pinPad();
+    const msg = h("p", { class: "err center", role: "alert" });
+    const btn = h("button", { class: "btn primary block", type: "button", onclick: async () => {
+      if (pin.val().length !== 4) { msg.textContent = "숫자 4자리를 눌러 주세요."; return; }
+      await busy(btn, async () => { try { await call("mf_pin", { p_new: pin.val() }); close(); toast("비밀번호를 바꿨어요", "check"); } catch (e) { msg.textContent = errText(e); } });
+    } }, "바꾸기");
+    setTimeout(() => pin.focus(), 50);
+    return [sheetHead("새 비밀번호", close), h("div", { class: "stack" }, pin.el, msg, btn)];
+  });
+}
+async function logout() {
+  if (!confirm("이 폰에서 나갈까요? 다시 열 때 비밀번호를 물어봐요.")) return;
+  try { await call("mf_bye"); } catch {}
+  Mori.seat.clear(S.code, "a"); Mori.last.clear(PAGE);
+  location.href = Mori.pageUrl(PAGE);
+}
+function exportAll() {
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const rows = S.d.memos.slice().reverse().map(m => `<article class="${m.color}"><p class="meta">${esc(Mori.longDate(m.at))}, ${esc(moodOf(m.mood).label)}</p>${m.photo ? `<img src="${esc(Mori.photoUrl(m.photo))}" alt="">` : ""}<p>${esc(m.body).replace(/\n/g, "<br>")}</p></article>`).join("");
+  const doc = `<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(item())} 일기장</title><style>:root{--paper:#fff6e3;--ink:#3b2a24;--ink-2:#6f5d52;--butter:#fff0b3;--pink:#fde8ee;--blue:#e7eefb;--mint:#d7efe2;--lilac:#e6dbf6;--peach:#ffe0cc;--body:system-ui,sans-serif}body{font:16px/1.6 var(--body);background:var(--paper);color:var(--ink);max-width:640px;margin:0 auto;padding:24px}h1{font-size:28px}article{background:var(--butter);border-radius:6px;padding:16px 16px;margin:16px 0}article.pink{background:var(--pink)}article.blue{background:var(--blue)}article.mint{background:var(--mint)}article.lilac{background:var(--lilac)}article.peach{background:var(--peach)}.meta{font-size:13px;color:var(--ink-2);margin:0 0 8px}img{max-width:100%;border-radius:8px}</style><h1>${esc(item())} 일기장</h1><p>쪽지 ${S.d.memos.length}장. ${esc(Mori.longDate(new Date()))}에 내려받음</p>${rows}</html>`;
+  Mori.download("네모리-" + dayKey() + ".html", doc);
+  toast("일기장을 파일로 내려받았어요", "download");
+}
+
+boot();
+})();
+</script>
+</body>
+</html>

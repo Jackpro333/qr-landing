@@ -1,15 +1,29 @@
 {
-  "name": "하트모리 커플 일기",
+  "name": "하트모리 우리 집",
   "short_name": "하트모리",
-  "description": "QR 하나로 시작하는 둘만의 일기",
+  "description": "둘이 사는 작은 집. 냉장고 쪽지를 하트모리가 읽어 줘요.",
   "lang": "ko",
-  "display": "standalone",
+  "start_url": "heartmori.html",
   "scope": "./",
-  "background_color": "#fdf3ea",
-  "theme_color": "#fdf3ea",
+  "display": "standalone",
+  "background_color": "#fff6e3",
+  "theme_color": "#fff6e3",
   "icons": [
-    { "src": "heartmori-icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "heartmori-icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "heartmori-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "assets/icons/heartmori-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/heartmori-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "assets/icons/heartmori-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }

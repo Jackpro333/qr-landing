@@ -1,7 +1,0 @@
-project_id = "byghmpyqwqaggpcbtkgz"
-
-[functions.hm-pay]
-verify_jwt = false
-
-[functions.hm-push]
-verify_jwt = false

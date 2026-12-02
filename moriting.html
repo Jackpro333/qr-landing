@@ -1,0 +1,433 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>모리팅 · 짝을 찾는 모리</title>
+<meta name="description" content="스티커를 찍고 짝 찾기를 누르면 이성 모리와 이어 줘요. 둘 다 하트를 누르면 연락처가 열려요.">
+<meta name="theme-color" content="#fff6e3">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="모리팅">
+<link rel="manifest" href="moriting.webmanifest">
+<link rel="icon" href="assets/icons/moriting-192.png">
+<link rel="apple-touch-icon" href="assets/icons/moriting-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/mori.css">
+<style>
+.mt-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; }
+.mt-top h1 { font-size: 28px; }
+.duo { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .7fr) minmax(0, 1fr); align-items: end; gap: 0; }
+.duo .fig { width: 100%; }
+.duo .string { align-self: center; }
+.duo .q { display: grid; place-items: center; aspect-ratio: 528 / 674; border: 3px dashed var(--line-2); border-radius: 30px; font: 700 54px/1 var(--hand); color: var(--ink-3); }
+.searching .q { animation: wiggle 1.4s ease-in-out infinite; }
+.big-cta { display: grid; gap: 8px; justify-items: center; text-align: center; }
+.waiting-line { font: 700 20px/1.3 var(--hand); color: var(--ink-2); }
+.stage { display: grid; gap: 8px; }
+.stage > .bubble { justify-self: start; max-width: 78%; }
+.partner { display: grid; gap: 8px; justify-items: center; text-align: center; }
+.partner .speech { width: 100%; justify-items: center; }
+.partner h2 { font-size: 26px; margin-top: 2px; }
+.partner .facts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
+.chat { display: grid; gap: 12px; padding: 16px 12px; border-radius: var(--r-lg); background: var(--paper); border: 2px solid var(--line); min-height: 160px; }
+.msg { max-width: 82%; display: grid; gap: 2px; }
+.msg .b { padding: 8px 16px 8px; border-radius: 18px; border: 2px solid var(--ink); font: 700 19px/1.35 var(--hand); background: var(--white); overflow-wrap: anywhere; }
+.msg time { font-size: 12px; color: var(--ink-3); padding: 0 8px; }
+.msg.them { justify-self: start; }
+.msg.them .b { border-bottom-left-radius: 4px; }
+.msg.mine { justify-self: end; }
+.msg.mine time { text-align: right; }
+.msg.mine .b { border-bottom-right-radius: 4px; background: var(--butter); }
+.msg.them.pink .b { background: var(--pink-2); }
+.msg.them.blue .b { background: var(--blue-2); }
+.msg.fresh .b { animation: pop .4s var(--spring) both; }
+.chat-empty { text-align: center; color: var(--ink-2); font-size: 14px; align-self: center; }
+.say-form { position: sticky; bottom: 0; z-index: 5; display: flex; gap: 8px; padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--card); }
+.say-form input { flex: 1; min-width: 0; min-height: 48px; padding: 8px 16px; border: 2px solid var(--line-2); border-radius: var(--pill); background: var(--white); }
+.say-form input:focus { border-color: var(--ink); outline: none; }
+.say-form input:focus-visible { outline: 3px solid var(--blue-ink); outline-offset: 1px; }
+.acts3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.acts3 .btn { padding: 0 8px; font-size: 18px; white-space: nowrap; }
+.contact { display: grid; gap: 8px; padding: 16px; border-radius: var(--r-md); background: var(--white); border: 3px dashed var(--string); text-align: center; }
+.contact b { font: 700 26px/1.2 var(--hand); overflow-wrap: anywhere; }
+.looks-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.look-btn { display: grid; justify-items: center; gap: 2px; padding: 8px 2px; border: 2px solid var(--line); border-radius: var(--r-md); background: var(--white); font: 700 15px/1.1 var(--hand); }
+.look-btn svg { width: 46px; height: 40px; overflow: visible; }
+.look-btn[aria-pressed="true"] { border-color: var(--ink); background: var(--butter); }
+.rules { display: grid; gap: 8px; padding-left: 20px; margin: 0; font-size: 14px; color: var(--ink-2); }
+@media (prefers-reduced-motion: reduce) { .searching .q { animation: none; } }
+</style>
+</head>
+<body>
+<div class="app" id="app" aria-live="polite"><div class="loading"><p>모리팅을 여는 중…</p></div></div>
+<script src="assets/config.js"></script>
+<script src="assets/art/manifest.js"></script>
+<script src="assets/mori.js"></script>
+<script>
+(() => {
+"use strict";
+const { h, $, toast, sheet, sheetHead, busy, errText, ICON, fig, speech, josa, when } = Mori;
+const PAGE = "moriting";
+const app = $("#app");
+const REGIONS = ["서울", "부산", "대구", "인천", "광주", "대전", "울산", "세종", "경기", "강원", "충북", "충남", "전북", "전남", "경북", "경남", "제주"];
+const GAPS = [[3, "±3살"], [5, "±5살"], [10, "±10살"], [99, "상관없음"]];
+const artOf = a => (a === "blue" ? "hm-blueqr" : "hm-pinkqr");
+const toneOf = a => (a === "blue" ? "blue" : "pink");
+
+let S = { code: "", token: "", v: null, poll: 0, seen: new Set(), peekArt: "pink" };
+const call = (name, x) => Mori.rpc(name, Object.assign({ p_code: S.code, p_token: S.token }, x || {}));
+
+function mount(...kids) { app.replaceChildren(...[Mori.modeBar()].concat(kids).flat().filter(Boolean)); }
+const screen = (...kids) => h("main", { class: "screen" }, kids);
+function fatal(title, text, actions) {
+  stopPoll();
+  mount(screen(h("div", { class: "wake" }, fig("hm-tora", { w: "220px" }), h("h1", { text: title }), h("p", { class: "soft", text }), actions || h("a", { class: "btn", href: "index.html" }, "모리 패밀리 홈으로"))));
+}
+function top(title) {
+  return h("header", { class: "mt-top" }, h("h1", { text: title }),
+    h("button", { class: "icon-btn", type: "button", "aria-label": "내 정보와 설정", html: ICON.me, onclick: settings }));
+}
+function myFig(opt = {}) { return fig(artOf(S.v.art), Object.assign({ looks: { solo: S.v.me.look || [] } }, opt)); }
+
+async function boot() {
+  try { await Mori.init(); }
+  catch { return fatal("연결할 수 없어요", Mori.ERR.network, h("button", { class: "btn primary", type: "button", onclick: () => location.reload() }, "다시 시도")); }
+  let code = (Mori.params.get("t") || "").trim().toLowerCase();
+  if (!code) { const last = Mori.last.get(PAGE); if (last && last.code) { code = last.code; history.replaceState(null, "", Mori.pageUrl(PAGE, code)); } }
+  if (!code) return intro();
+  if (!/^[a-z0-9]{4,16}$/.test(code)) return fatal("QR을 알아보지 못했어요", "스티커 아래 코드를 확인해 주세요.");
+  S.code = code;
+  let peek;
+  try { peek = await Mori.rpc("mf_peek", { p_code: code }); } catch (e) { return fatal("열 수 없어요", errText(e)); }
+  if (!peek.kind) return fatal("처음 보는 QR이에요", Mori.ERR.unknown);
+  if (peek.banned) return fatal("멈춘 스티커예요", Mori.ERR.banned);
+  if (peek.kind !== PAGE) return location.replace(Mori.pageUrl(peek.kind, code));
+  S.peekArt = peek.art;
+  S.token = Mori.seat.get(code, "a") || "";
+  if (S.token) {
+    try { await refresh(true); Mori.last.set(PAGE, { code }); return; }
+    catch (e) { if (e.message !== "auth") return fatal("열 수 없어요", errText(e)); Mori.seat.clear(code, "a"); S.token = ""; }
+  }
+  if (!peek.sides.a) return signup();
+  unlock();
+}
+
+function intro() {
+  const code = h("input", { id: "code", placeholder: "예: k7m2qx9a", autocomplete: "off", autocapitalize: "off", spellcheck: "false" });
+  mount(screen(
+    h("div", { class: "wake" },
+      h("div", { class: "duo", style: { width: "min(340px, 92%)" } }, fig("hm-pinkqr"), fig("hm-string", { cls: "string" }), fig("hm-blueqr")),
+      h("h1", { text: "모리팅" }),
+      h("p", { class: "soft", text: "스티커를 찍고 짝 찾기를 누르면, 짝을 찾는 이성 모리와 이어 줘요." })),
+    h("form", { class: "card form", onsubmit: e => { e.preventDefault(); const v = code.value.trim().toLowerCase().replace(/^#/, ""); if (v) location.href = Mori.pageUrl(PAGE, v); } },
+      h("div", { class: "field" }, h("label", { for: "code" }, "스티커 아래 코드"), code),
+      h("button", { class: "btn primary block", type: "submit" }, "모리팅 열기")),
+    Mori.mode === "demo" ? h("div", { class: "card tint-blue stack center" },
+      h("h3", { text: "스티커 없이 먼저 써 보기" }),
+      h("p", { class: "soft small", text: "체험용 스티커를 만들어요. 체험에서는 짝 대신 연습 상대 모리가 나와요." }),
+      h("button", { class: "btn block", type: "button", onclick: () => { location.href = Mori.pageUrl(PAGE, Mori.demoIssue(PAGE)); } }, "체험용 스티커 만들기")) : null,
+    h("p", { class: "center" }, h("a", { class: "link", href: "index.html" }, "모리 패밀리 홈"))));
+}
+
+function signup() {
+  const Y = new Date().getFullYear();
+  const seg = (name, opts, val) => h("div", { class: "seg", role: "radiogroup" }, opts.map(([v, l]) => h("label", null, h("input", { type: "radio", name, value: String(v), checked: v === val }), h("span", { text: l }))));
+  const nick = h("input", { id: "nick", maxlength: "12", placeholder: "예: 붕어빵모리", autocomplete: "off", required: true });
+  const gender = seg("gender", [["f", "여자"], ["m", "남자"]], null);
+  const born = h("select", { id: "born", required: true }, h("option", { value: "" }, "골라 주세요"), Array.from({ length: Y - 19 - 1950 + 1 }, (_, i) => Y - 19 - i).map(y => h("option", { value: String(y) }, y + "년")));
+  const region = h("select", { id: "region", required: true }, h("option", { value: "" }, "골라 주세요"), REGIONS.map(r => h("option", { value: r }, r)));
+  const intro = h("input", { id: "intro", maxlength: "60", placeholder: "예: 주말엔 동네 카페 탐방", autocomplete: "off" });
+  const gap = seg("gap", GAPS, 5);
+  const contact = h("input", { id: "contact", maxlength: "80", placeholder: "예: 인스타 @mori, 오픈채팅 주소", autocomplete: "off" });
+  const adult = h("input", { type: "checkbox", id: "adult" });
+  const manners = h("input", { type: "checkbox", id: "manners" });
+  const pin = Mori.pinPad();
+  const msg = h("p", { class: "err", role: "alert" });
+  const btn = h("button", { class: "btn primary block", type: "submit" }, "모리팅 시작하기");
+  mount(screen(
+    h("div", { class: "wake" },
+      h("div", { class: "bubble say " + toneOf(S.peekArt), text: "같이 짝 찾으러 가자!" }),
+      fig(artOf(S.peekArt), { w: "150px", cls: "pop" }),
+      h("h1", { text: "나를 소개해요" })),
+    h("form", { class: "card form", novalidate: true, onsubmit: async e => {
+      e.preventDefault(); msg.textContent = "";
+      const g = gender.querySelector("input:checked");
+      const bad = (t, el) => { msg.textContent = t; el && el.focus && el.focus(); };
+      if (!nick.value.trim()) return bad("별명을 적어 주세요.", nick);
+      if (!g) return bad("성별을 골라 주세요.", gender.querySelector("input"));
+      if (!born.value) return bad("태어난 해를 골라 주세요.", born);
+      if (!region.value) return bad("사는 지역을 골라 주세요.", region);
+      if (!adult.checked) return bad("만 19세 이상만 쓸 수 있어요.", adult);
+      if (!manners.checked) return bad("약속에 동의해 주세요.", manners);
+      if (pin.val().length !== 4) return bad("비밀번호 숫자 4자리를 눌러 주세요.", null);
+      await busy(btn, async () => {
+        try {
+          const r = await Mori.rpc("mf_claim", { p_code: S.code, p_side: "a", p_pin: pin.val(), p_space: {}, p_profile: {
+            nick: nick.value.trim(), intro: intro.value.trim(), contact: contact.value.trim(), gender: g.value,
+            birth_year: +born.value, region: region.value, age_gap: +gap.querySelector("input:checked").value, agree: "yes" } });
+          S.token = r.token; Mori.seat.set(S.code, "a", S.token); Mori.last.set(PAGE, { code: S.code });
+          await refresh(true);
+        } catch (err) { msg.textContent = errText(err); }
+      });
+    } },
+      h("div", { class: "field" }, h("label", { for: "nick" }, "별명"), nick, h("span", { class: "hint", text: "짝에게 보이는 이름이에요. 실명은 적지 마세요." })),
+      h("div", { class: "field" }, h("span", { class: "lbl" }, "성별"), gender, h("span", { class: "hint", text: "다른 성별의 모리와 이어 줘요." })),
+      h("div", { class: "row" },
+        h("div", { class: "field grow" }, h("label", { for: "born" }, "태어난 해"), born),
+        h("div", { class: "field grow" }, h("label", { for: "region" }, "사는 지역"), region)),
+      h("div", { class: "field" }, h("label", { for: "intro" }, "한 줄 소개 (선택)"), intro),
+      h("div", { class: "field" }, h("span", { class: "lbl" }, "나이 차이"), gap),
+      h("div", { class: "field" }, h("label", { for: "contact" }, "연락 방법 (선택)"), contact, h("span", { class: "hint", text: "둘 다 하트를 눌렀을 때만 상대에게 보여요. 전화번호보다 오픈채팅이나 SNS 아이디를 권해요." })),
+      h("label", { class: "check", for: "adult" }, adult, h("span", { text: "만 19세 이상이에요." })),
+      h("label", { class: "check", for: "manners" }, manners, h("span", { text: "돈을 요구하거나 불쾌한 말을 하지 않을게요. 어기면 스티커가 멈출 수 있어요." })),
+      h("div", { class: "field" }, h("span", { class: "lbl" }, "비밀번호 4자리"), pin.el, h("span", { class: "hint center", text: "다른 폰에서 열 때만 물어봐요." })),
+      msg, btn)));
+  nick.focus();
+}
+
+function unlock() {
+  const msg = h("p", { class: "err center", role: "alert" });
+  const pin = Mori.pinPad(async v => {
+    msg.textContent = "";
+    try {
+      const r = await Mori.rpc("mf_unlock", { p_code: S.code, p_side: "a", p_pin: v });
+      if (r.error === "pin") { msg.textContent = "비밀번호가 달라요. " + r.left + "번 더 시도할 수 있어요."; return pin.clear(); }
+      if (r.error === "locked") { msg.textContent = "여러 번 틀려서 " + Math.ceil(r.wait / 60) + "분 동안 잠겼어요."; return pin.clear(); }
+      if (r.error) { msg.textContent = errText(r.error); return; }
+      S.token = r.token; Mori.seat.set(S.code, "a", S.token); Mori.last.set(PAGE, { code: S.code });
+      await refresh(true);
+    } catch (e) { msg.textContent = errText(e); }
+  });
+  mount(screen(h("div", { class: "wake" },
+    fig(artOf(S.peekArt), { w: "150px" }),
+    h("h1", { text: "다시 만나서 반가워요" }),
+    h("p", { class: "soft", text: "이 폰에서는 처음 열어요. 비밀번호 4자리를 눌러 주세요." }),
+    pin.el, msg)));
+  pin.focus();
+}
+
+function stopPoll() { clearTimeout(S.poll); S.poll = 0; }
+function schedule() {
+  stopPoll();
+  if (!S.v) return;
+  const st = S.v.state, m = S.v.match;
+  const ms = st === "waiting" ? 6000 : m && !m.ended ? 5000 : 0;
+  if (ms) S.poll = setTimeout(() => refresh(false).catch(() => schedule()), ms);
+}
+async function refresh(force) {
+  if (!force && (document.hidden || document.querySelector(".scrim"))) return schedule();
+  const prev = S.v;
+  S.v = await call(prev && prev.state === "waiting" ? "mt_find" : "mt_me");
+  const changed = force || !prev || prev.state !== S.v.state || JSON.stringify(prev.match) !== JSON.stringify(S.v.match);
+  if (changed) {
+    const typing = document.activeElement && document.activeElement.id === "say" ? document.activeElement.value : null;
+    if (prev && prev.state === "waiting" && S.v.match && !S.v.match.ended) { Mori.confetti(16); toast("짝을 찾았어요!"); }
+    if (prev && prev.match && !prev.match.both && S.v.match && S.v.match.both) Mori.confetti(30);
+    render();
+    if (typing != null) { const i = $("#say"); if (i) { i.value = typing; i.focus(); } }
+  }
+  schedule();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && S.v) refresh(false).catch(() => {}); });
+
+function render() {
+  const v = S.v, m = v.match;
+  if (v.state === "waiting") return vWaiting();
+  if (m && !m.ended) return vMatch();
+  return vHome();
+}
+
+function duoStage(text, cls) {
+  return h("div", { class: "stage" + (cls ? " " + cls : "") },
+    h("div", { class: "bubble say " + toneOf(S.v.art), style: { "--tail": "18%" }, text }),
+    h("div", { class: "duo" }, myFig({ cls: cls ? "bob" : "" }), fig("hm-string", { cls: "string" }), h("div", { class: "q", "aria-hidden": "true" }, "?")));
+}
+
+function vHome() {
+  const v = S.v, m = v.match;
+  const other = v.me.gender === "f" ? "남자" : "여자";
+  const ended = m && m.ended;
+  const bubble = ended ? (m.both ? "좋은 인연이었어! 연락해 봐" : m.ended_by_me ? "다음 인연을 찾아볼까?" : "상대가 대화를 끝냈어. 괜찮아, 또 찾자!") : "같이 짝 찾으러 갈까?";
+  mount(screen(top("모리팅"),
+    duoStage(bubble, ""),
+    ended && m.both ? contactCard(m) : null,
+    h("section", { class: "card stack center" },
+      h("p", { class: "waiting-line", text: v.waiting ? "지금 짝을 찾는 " + other + " 모리 " + v.waiting + "명" : "지금 짝을 찾는 " + other + " 모리가 없어요. 먼저 기다리면 오는 대로 이어 줘요." }),
+      h("button", { class: "btn primary block", type: "button", onclick: e => busy(e.currentTarget, find) }, ended ? "새 짝 찾기" : "짝 찾기"),
+      h("p", { class: "soft small", text: "나이 차이 " + gapLabel(v.me.age_gap) + ", 같은 지역(" + v.me.region + ")을 먼저 찾아요. 한 번 만난 모리와는 다시 이어지지 않아요." })),
+    h("section", { class: "card tint-butter stack" },
+      h("h3", { text: "이렇게 이어져요" }),
+      h("ol", { class: "rules" },
+        h("li", { text: "짝 찾기를 누르면 이성 모리와 이어져요." }),
+        h("li", { text: "쪽지로 이야기를 나눠요. 상대 모리가 쪽지를 대신 말해 줘요." }),
+        h("li", { text: "둘 다 하트를 누르면 연락 방법이 열려요." })))));
+}
+async function find() {
+  try { S.v = await call("mt_find"); render(); schedule(); }
+  catch (e) { toast(errText(e)); }
+}
+const gapLabel = g => (GAPS.find(x => x[0] === +g) || GAPS[1])[1];
+
+function vWaiting() {
+  const v = S.v;
+  const btn = h("button", { class: "btn ghost", type: "button" }, "그만 찾기");
+  btn.addEventListener("click", () => busy(btn, async () => { try { S.v = await call("mt_stop"); render(); schedule(); } catch (e) { toast(errText(e)); } }));
+  mount(screen(top("짝 찾는 중"),
+    duoStage("두근두근… 찾는 중!", "searching"),
+    h("div", { class: "big-cta" },
+      h("p", { class: "waiting-line", text: "짝이 나타나면 바로 알려 줄게요." }),
+      h("p", { class: "soft small", text: "이 화면을 닫아도 괜찮아요. 다시 스티커를 찍으면 이어서 기다려요." }),
+      btn)));
+}
+
+function vMatch() {
+  const v = S.v, m = v.match, p = m.partner;
+  const lastThem = [...m.memos].reverse().find(x => !x.mine);
+  const pt = toneOf(p.art);
+  const head = h("section", { class: "card partner" },
+    speech(artOf(p.art), { who: "solo", tone: pt, text: lastThem ? clip(lastThem.body) : "반가워요! 먼저 인사해 볼까요?", looks: { solo: p.look || [] }, max: "140px", cls: lastThem && !S.seen.has(lastThem.id) ? "pop" : "" }),
+    h("h2", { text: p.nick || "짝 모리" }),
+    p.intro ? h("p", { class: "soft small", text: p.intro }) : null,
+    h("div", { class: "facts" }, h("span", { class: "chip " + pt, text: String(p.born).slice(2) + "년생" }), h("span", { class: "chip", text: p.region }), h("span", { class: "chip", text: (p.gender === "f" ? "여자" : "남자") })));
+  const chat = h("div", { class: "chat", role: "log", "aria-label": "주고받은 쪽지" },
+    m.memos.length ? m.memos.map(x => h("div", { class: "msg " + (x.mine ? "mine" : "them " + pt) + (S.seen.has(x.id) ? "" : " fresh") }, h("div", { class: "b", text: x.body }), h("time", { text: when(x.at) })))
+      : h("p", { class: "chat-empty", text: "아직 주고받은 쪽지가 없어요." }));
+  m.memos.forEach(x => S.seen.add(x.id));
+  const say = h("input", { id: "say", maxlength: "300", placeholder: "쪽지 쓰기", autocomplete: "off", "aria-label": "보낼 쪽지" });
+  const send = h("button", { class: "btn primary", type: "submit" }, "보내기");
+  const form = h("form", { class: "say-form", onsubmit: async e => {
+    e.preventDefault();
+    const t = say.value.trim(); if (!t) return say.focus();
+    await busy(send, async () => {
+      try { S.v = await call("mt_say", { p_body: t }); say.value = ""; render(); $("#say").focus(); schedule(); if (Mori.mode === "demo") setTimeout(() => refresh(true).catch(() => {}), 2000); }
+      catch (err) { toast(errText(err)); }
+    });
+  } }, say, send);
+  const like = h("button", { class: "btn " + (m.i_like ? "" : "pink"), type: "button", disabled: m.i_like, html: ICON.heart + "<span>" + (m.i_like ? "하트 보냄" : "하트") + "</span>" });
+  like.addEventListener("click", () => busy(like, async () => {
+    try { S.v = await call("mt_like"); render(); schedule(); toast(S.v.match && S.v.match.both ? "둘 다 하트를 눌렀어요!" : "하트를 보냈어요. 상대도 누르면 연락 방법이 열려요."); if (S.v.match && S.v.match.both) Mori.confetti(30); }
+    catch (e) { toast(errText(e)); }
+  }));
+  mount(screen(
+    top(m.both ? "서로 하트!" : "짝을 만났어요"),
+    m.both ? celebrate(m) : null,
+    head, chat,
+    h("div", { class: "acts3" },
+      like,
+      h("button", { class: "btn", type: "button", onclick: endMatch }, "다음 인연"),
+      h("button", { class: "btn ghost", type: "button", html: ICON.flag + "<span>신고</span>", onclick: report })),
+    m.i_like && !m.both ? h("p", { class: "soft small center", text: josa(p.nick || "상대", "이", "가") + " 하트를 누르면 연락 방법이 열려요." }) : null,
+    form));
+}
+const clip = t => (t.length > 60 ? t.slice(0, 58) + "…" : t);
+function celebrate(m) {
+  return h("section", { class: "card tint-pink stack center" },
+    fig("hm-dugeun", { w: "min(280px, 80%)", cls: "pop" }),
+    h("h2", { text: "둘 다 하트를 눌렀어요" }),
+    contactCard(m),
+    h("p", { class: "soft small", text: "잘 되면 커플 팩으로 둘만의 집을 열어 보세요. 분홍과 파랑 스티커를 하나씩 찍으면 하트모리 집이 생겨요." }),
+    h("a", { class: "btn small", href: "index.html#packs" }, "커플 팩 보기"));
+}
+function contactCard(m) {
+  const c = m.partner.contact;
+  return h("div", { class: "contact" },
+    h("span", { class: "soft small", text: (m.partner.nick || "상대") + "의 연락 방법" }),
+    h("b", { text: c || "연락 방법을 적지 않았어요. 쪽지로 물어보세요." }));
+}
+function endMatch() {
+  sheet(close => {
+    const btn = h("button", { class: "btn primary block", type: "button" }, "대화 끝내기");
+    btn.addEventListener("click", () => busy(btn, async () => { try { S.v = await call("mt_end"); close(); render(); schedule(); } catch (e) { toast(errText(e)); } }));
+    return [sheetHead("다음 인연으로 갈까요?", close), h("div", { class: "stack" },
+      h("p", { class: "soft", text: "대화를 끝내면 이 짝과는 다시 이어지지 않아요. 주고받은 쪽지도 더 볼 수 없어요." }),
+      btn, h("button", { class: "btn ghost block", type: "button", onclick: close }, "조금 더 얘기할래요"))];
+  }, { label: "대화 끝내기" });
+}
+function report() {
+  sheet(close => {
+    const reasons = ["돈이나 선물을 요구해요", "불쾌한 말을 해요", "광고나 홍보예요", "미성년자 같아요"];
+    const seg = h("div", { class: "stack" }, reasons.map((r, i) => h("label", { class: "check" }, h("input", { type: "radio", name: "why", value: r, checked: i === 0 }), h("span", { text: r }))));
+    const more = h("textarea", { id: "why", maxlength: "150", placeholder: "더 알려 줄 내용 (선택)" });
+    const btn = h("button", { class: "btn primary block", type: "button" }, "신고하고 대화 끝내기");
+    btn.addEventListener("click", () => busy(btn, async () => {
+      const why = seg.querySelector("input:checked").value + (more.value.trim() ? ": " + more.value.trim() : "");
+      try { S.v = await call("mt_end", { p_report: why }); close(); render(); schedule(); toast("신고를 받았어요. 살펴보고 조치할게요.", "check"); } catch (e) { toast(errText(e)); }
+    }));
+    return [sheetHead("신고하기", close), h("div", { class: "form" },
+      h("div", { class: "field" }, h("span", { class: "lbl" }, "어떤 일이 있었나요?"), seg),
+      h("div", { class: "field" }, h("label", { for: "why" }, "자세히"), more),
+      h("p", { class: "soft small", text: "신고하면 대화가 바로 끝나고, 관리자가 최근 쪽지를 확인해요." }),
+      btn)];
+  }, { label: "신고하기" });
+}
+
+function settings() {
+  const me = S.v.me;
+  sheet(close => {
+    const preview = h("div");
+    let look = (me.look || []).slice();
+    const paint = () => preview.replaceChildren(fig(artOf(S.v.art), { w: "150px", looks: { solo: look } }));
+    paint();
+    const thumb = (id, slot) => `<svg viewBox="-50 -40 100 80"><g filter="url(#mf-crayon)"><rect x="-40" y="-2" width="80" height="60" rx="26" fill="${S.v.art === "blue" ? "var(--blue)" : "var(--pink)"}" stroke="var(--ink)" stroke-width="3"/>${id ? `<g transform="translate(${Mori.ACC[id].corner ? 22 : 0} ${slot === "face" ? 22 : 2}) scale(.8)">${Mori.accSvg(id, "solo")}</g>` : ""}</g></svg>`;
+    const rows = h("div", { class: "stack" });
+    const paintRows = () => rows.replaceChildren(...[["head", "머리"], ["face", "얼굴"]].map(([slot, label]) => {
+      const ids = [""].concat(Object.keys(Mori.ACC).filter(k => Mori.ACC[k].slot === slot));
+      const on = look.find(x => Mori.ACC[x] && Mori.ACC[x].slot === slot) || "";
+      return h("div", { class: "field" }, h("span", { class: "lbl", text: label }), h("div", { class: "looks-row" }, ids.map(id => h("button", { class: "look-btn", type: "button", "aria-pressed": String(id === on),
+        onclick: () => { look = look.filter(x => Mori.ACC[x] && Mori.ACC[x].slot !== slot); if (id) look.push(id); paint(); paintRows(); } },
+        h("span", { html: thumb(id, slot), "aria-hidden": "true" }), id ? Mori.ACC[id].name : "없음"))));
+    }));
+    paintRows();
+    const intro = h("input", { id: "s-intro", maxlength: "60", value: me.intro || "" });
+    const contact = h("input", { id: "s-contact", maxlength: "80", value: me.contact || "" });
+    const region = h("select", { id: "s-region" }, REGIONS.map(r => h("option", { value: r, selected: r === me.region }, r)));
+    const gap = h("select", { id: "s-gap" }, GAPS.map(([v, l]) => h("option", { value: String(v), selected: +me.age_gap === v }, l)));
+    const msg = h("p", { class: "err", role: "alert" });
+    const btn = h("button", { class: "btn primary block", type: "submit" }, "저장하기");
+    return [sheetHead(me.nick || "내 정보", close), h("form", { class: "form", onsubmit: async e => {
+      e.preventDefault();
+      await busy(btn, async () => {
+        try {
+          await call("mf_profile", { p_side: "a", p_patch: { look, intro: intro.value.trim(), contact: contact.value.trim(), region: region.value, age_gap: +gap.value } });
+          S.v = await call("mt_me"); close(); render(); schedule(); toast("저장했어요", "check");
+        } catch (err) { msg.textContent = errText(err); }
+      });
+    } },
+      h("div", { class: "field" }, h("span", { class: "lbl" }, "내 모리 꾸미기"), preview, rows),
+      h("div", { class: "field" }, h("label", { for: "s-intro" }, "한 줄 소개"), intro),
+      h("div", { class: "field" }, h("label", { for: "s-contact" }, "연락 방법"), contact, h("span", { class: "hint", text: "둘 다 하트를 눌렀을 때만 보여요." })),
+      h("div", { class: "row" },
+        h("div", { class: "field grow" }, h("label", { for: "s-region" }, "지역"), region),
+        h("div", { class: "field grow" }, h("label", { for: "s-gap" }, "나이 차이"), gap)),
+      msg, btn,
+      h("div", { class: "row", style: { justifyContent: "space-between" } },
+        h("button", { class: "btn small ghost", type: "button", html: ICON.lock + "<span>비밀번호 바꾸기</span>", onclick: () => { close(); changePin(); } }),
+        h("button", { class: "btn small ghost", type: "button", onclick: logout }, "이 폰에서 나가기")))];
+  }, { label: "내 정보와 설정" });
+}
+function changePin() {
+  sheet(close => {
+    const pin = Mori.pinPad();
+    const msg = h("p", { class: "err center", role: "alert" });
+    const btn = h("button", { class: "btn primary block", type: "button", onclick: async () => {
+      if (pin.val().length !== 4) { msg.textContent = "숫자 4자리를 눌러 주세요."; return; }
+      await busy(btn, async () => { try { await call("mf_pin", { p_side: "a", p_new: pin.val() }); close(); toast("비밀번호를 바꿨어요", "check"); } catch (e) { msg.textContent = errText(e); } });
+    } }, "바꾸기");
+    setTimeout(() => pin.focus(), 50);
+    return [sheetHead("새 비밀번호", close), h("div", { class: "stack" }, pin.el, msg, btn)];
+  });
+}
+async function logout() {
+  if (!confirm("이 폰에서 나갈까요? 다시 열 때 비밀번호를 물어봐요.")) return;
+  try { await call("mf_bye", { p_side: "a" }); } catch {}
+  Mori.seat.clear(S.code, "a"); Mori.last.clear(PAGE);
+  location.href = Mori.pageUrl(PAGE);
+}
+
+boot();
+})();
+</script>
+</body>
+</html>

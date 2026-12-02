@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>모리 관리실</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="모리 스티커의 QR을 만들고 인쇄용 팩을 내려받고 신고를 처리하는 관리실이에요.">
+<meta name="theme-color" content="#fff6e3">
+<link rel="icon" href="assets/icons/home-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Gowun+Dodum&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/mori.css">
+<style>
+:root { --desk-w: 1120px; }
+body { background: var(--paper); }
+.desk { max-width: var(--desk-w); margin: 0 auto; padding: 0 20px 60px; }
+.desk-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 68px; flex-wrap: wrap; }
+.desk-top h1 { font-size: 30px; }
+.desk-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 20px; }
+.desk-tabs button { min-height: 44px; padding: 0 16px; border-radius: var(--pill); border: 2px solid var(--line-2); background: var(--card); font: 700 19px/1 var(--hand); }
+.desk-tabs button[aria-selected="true"] { border-color: var(--ink); background: var(--butter); }
+.desk-tabs .count { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-left: 8px; padding: 0 8px; border-radius: var(--pill); background: var(--string); color: var(--on-string); font: 700 14px/1 var(--body); }
+.panel { display: grid; gap: 16px; }
+.grid2 { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
+.stats { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.stat { padding: 16px; border-radius: var(--r-md); background: var(--card); border: 2px solid var(--line); display: grid; gap: 4px; }
+.stat b { font: 700 34px/1 var(--hand); }
+.stat span { font-size: 14px; color: var(--ink-2); }
+.stat .bar2 { height: 8px; border-radius: var(--pill); background: var(--paper-2); overflow: hidden; margin-top: 8px; }
+.stat .bar2 i { display: block; height: 100%; width: 100%; background: var(--leaf); transform-origin: left; transform: scaleX(var(--p, 0)); }
+.tbl-wrap { overflow-x: auto; border: 2px solid var(--line); border-radius: var(--r-md); background: var(--card); }
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 760px; }
+.tbl th { text-align: left; font: 700 14px/1.2 var(--body); color: var(--ink-2); background: var(--paper); padding: 8px 12px; border-bottom: 2px solid var(--line); }
+.tbl td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl code { font: 700 17px/1 var(--hand); letter-spacing: .02em; }
+.tbl .acts { display: flex; gap: 8px; flex-wrap: wrap; }
+.tbl .acts .btn { min-height: 34px; padding: 0 12px; font-size: 16px; box-shadow: none; }
+.state-new { color: var(--blue-ink); }
+.state-used { color: var(--leaf-ink); }
+.state-banned { color: var(--string-2); font-weight: 700; }
+.filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: end; }
+.filters .field { min-width: 150px; }
+.filters .grow { flex: 1; min-width: 200px; }
+.result { display: grid; gap: 16px; }
+.packrow { display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 16px; align-items: center; padding: 12px; border-radius: var(--r-md); background: var(--card); border: 2px solid var(--line); }
+.packrow img.thumb { width: 76px; height: 114px; object-fit: cover; border-radius: 8px; border: 1px solid var(--line); background: var(--paper); }
+.packrow .codes { font: 700 20px/1.2 var(--hand); }
+.preview { display: grid; justify-items: center; gap: 8px; }
+.preview img { width: min(100%, 300px); border-radius: 12px; box-shadow: var(--lift-2); }
+.report { display: grid; gap: 8px; }
+.report .log { display: grid; gap: 8px; padding: 8px; border-radius: var(--r-sm); background: var(--paper); font-size: 14px; max-height: 220px; overflow: auto; }
+.report .log .t { color: var(--string-2); }
+.login { max-width: 420px; margin: 8vh auto 0; }
+.note-line { font-size: 13px; color: var(--ink-2); }
+#print { display: none; }
+@media (min-width: 860px) {
+  .grid2 { grid-template-columns: minmax(0, 1.1fr) minmax(0, .9fr); align-items: start; }
+  .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+@page { size: A4 landscape; margin: 8mm; }
+@media print {
+  body { background: var(--white); }
+  body > *:not(#print) { display: none !important; }
+  #print { display: block; }
+  #print img { display: inline-block; width: 100mm; height: 150mm; margin: 0 4mm 4mm 0; break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<div id="mode"></div>
+<div class="desk" id="desk"><div class="loading"><p>관리실을 여는 중…</p></div></div>
+<div id="print" aria-hidden="true"></div>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="assets/config.js"></script>
+<script src="assets/art/manifest.js"></script>
+<script src="assets/mori.js"></script>
+<script>
+(() => {
+"use strict";
+const { h, $, toast, busy, errText, store, ICON, fig } = Mori;
+const desk = $("#desk");
+const KIND = { nemori: "네모리", heartmori: "하트모리", moriting: "모리팅" };
+const SESSION = "mf-admin";
+let tab = "stats", lastIssue = null, list = { kind: "", status: "all", q: "", offset: 0 };
+
+const qrBase = () => { const b = store.get("mf-qr-base") || Mori.pageUrl(""); return b.endsWith("/") ? b : b + "/"; };
+const qrUrl = (kind, code, side) => qrBase() + kind + ".html?t=" + code + (side ? "&s=" + side : "");
+const isLocal = u => /^(file:|https?:\/\/(localhost|127\.|\[::1\]|192\.168\.|10\.))/.test(u);
+
+function saved() { try { const s = JSON.parse(sessionStorage.getItem(SESSION)); return s && s.exp > Date.now() + 30e3 ? s : null; } catch { return null; } }
+function forget() { sessionStorage.removeItem(SESSION); Mori.setJwt(null); }
+async function rpc(name, args) {
+  try { return await Mori.rpc(name, args); }
+  catch (e) {
+    if (Mori.mode === "live" && (e.status === 401 || /JWT/i.test(e.message) || e.message === "admin")) { forget(); login("다시 로그인해 주세요."); throw new Error("stop"); }
+    throw e;
+  }
+}
+
+async function boot() {
+  try { await Mori.init(); }
+  catch { desk.replaceChildren(h("div", { class: "wake" }, h("h1", { text: "연결할 수 없어요" }), h("p", { class: "soft", text: Mori.ERR.network }), h("button", { class: "btn primary", type: "button", onclick: () => location.reload() }, "다시 시도"))); return; }
+  const bar = Mori.modeBar(); if (bar) $("#mode").replaceChildren(bar);
+  if (Mori.mode === "demo") return login();
+  const s = saved();
+  if (s) {
+    Mori.setJwt(s.t);
+    try { if (await Mori.rpc("ad_whoami")) return open(); } catch {}
+    forget();
+  }
+  login();
+}
+function login(msgText) {
+  const email = h("input", { id: "em", type: "email", autocomplete: "username", required: true });
+  const pw = h("input", { id: "pw", type: "password", autocomplete: "current-password", required: true });
+  const msg = h("p", { class: "err", role: "alert", text: msgText || "" });
+  const btn = h("button", { class: "btn primary block", type: "submit" }, "들어가기");
+  const demo = Mori.mode === "demo";
+  desk.replaceChildren(h("div", { class: "login card stack-lg" },
+    h("div", { class: "stack center" }, fig("nm-ppu", { w: "130px" }), h("h1", { text: "모리 관리실" }),
+      h("p", { class: "soft small", text: demo ? "체험 모드예요. 이 브라우저 안에서만 스티커를 만들어 볼 수 있어요." : "Supabase에 만든 관리자 계정으로 들어가요." })),
+    h("form", { class: "form", onsubmit: async e => {
+      e.preventDefault(); msg.textContent = "";
+      if (demo) return open();
+      await busy(btn, async () => {
+        try {
+          const d = await Mori.login(email.value.trim(), pw.value);
+          Mori.setJwt(d.access_token);
+          if (!(await Mori.rpc("ad_whoami"))) { Mori.setJwt(null); msg.textContent = Mori.ERR.admin; return; }
+          sessionStorage.setItem(SESSION, JSON.stringify({ t: d.access_token, exp: Date.now() + (d.expires_in || 3600) * 1000 }));
+          open();
+        } catch (err) { msg.textContent = /Invalid login/i.test(err.message) ? "이메일이나 비밀번호가 달라요." : errText(err); }
+      });
+    } },
+      demo ? null : h("div", { class: "field" }, h("label", { for: "em" }, "이메일"), email),
+      demo ? null : h("div", { class: "field" }, h("label", { for: "pw" }, "비밀번호"), pw),
+      msg, btn)));
+  (demo ? btn : email).focus();
+}
+
+let reportCount = 0;
+function open() {
+  desk.replaceChildren(
+    h("header", { class: "desk-top" },
+      h("h1", { text: "모리 관리실" }),
+      h("div", { class: "row" },
+        h("a", { class: "btn small ghost", href: "index.html" }, "홈"),
+        Mori.mode === "live" ? h("button", { class: "btn small", type: "button", onclick: () => { forget(); login(); } }, "나가기") : null)),
+    h("div", { class: "desk-tabs", role: "tablist", "aria-label": "관리 메뉴", id: "tabs" }),
+    h("main", { id: "panel", class: "panel", role: "tabpanel" }));
+  show(tab);
+  rpc("ad_stats").then(s => { reportCount = s.reports || 0; paintTabs(); }).catch(() => {});
+}
+function paintTabs() {
+  const items = [["stats", "현황"], ["issue", "스티커 만들기"], ["tags", "스티커 목록"], ["reports", "신고"], ["settings", "설정"]];
+  $("#tabs").replaceChildren(...items.map(([k, l]) => h("button", { type: "button", role: "tab", "aria-selected": String(tab === k), onclick: () => show(k) },
+    l, k === "reports" && reportCount ? h("span", { class: "count", text: String(reportCount) }) : null)));
+}
+function show(k) {
+  tab = k; paintTabs();
+  const p = $("#panel");
+  p.replaceChildren(h("div", { class: "loading" }, h("p", { text: "불러오는 중…" })));
+  ({ stats: vStats, issue: vIssue, tags: vTags, reports: vReports, settings: vSettings })[k](p);
+}
+
+async function vStats(p) {
+  let s;
+  try { s = await rpc("ad_stats"); } catch (e) { if (e.message !== "stop") p.replaceChildren(h("p", { class: "err", text: errText(e) })); return; }
+  reportCount = s.reports || 0; paintTabs();
+  const k = s.kinds || {};
+  const kindStat = key => { const x = k[key] || { total: 0, used: 0 }; return h("div", { class: "stat" }, h("span", { text: KIND[key] + " 스티커" }), h("b", { text: x.used + " / " + x.total }), h("span", { text: "열린 것 / 만든 것" }), h("div", { class: "bar2" }, h("i", { style: { "--p": String(x.total ? x.used / x.total : 0) } }))); };
+  const one = (label, v, sub) => h("div", { class: "stat" }, h("span", { text: label }), h("b", { text: String(v) }), sub ? h("span", { text: sub }) : null);
+  p.replaceChildren(
+    h("div", { class: "stats" }, kindStat("nemori"), kindStat("heartmori"), kindStat("moriting"), one("남은 쪽지", s.memos || 0, "네모리와 하트모리, 모리팅 대화 포함")),
+    h("h2", { text: "모리팅" }),
+    h("div", { class: "stats" },
+      one("짝 찾는 중", ((s.waiting || {}).f || 0) + (((s.waiting || {}).m) || 0), "여 " + ((s.waiting || {}).f || 0) + "명, 남 " + ((s.waiting || {}).m || 0) + "명"),
+      one("대화 중인 짝", s.matches || 0),
+      one("서로 하트", s.liked || 0, "연락처가 열린 짝"),
+      one("처리할 신고", s.reports || 0)),
+    h("div", { class: "row" }, h("button", { class: "btn small", type: "button", onclick: () => show("stats") }, "새로고침")));
+}
+
+function vIssue(p) {
+  const seg = (name, opts, val) => h("div", { class: "seg", role: "radiogroup" }, opts.map(([v, l]) => h("label", null, h("input", { type: "radio", name, value: v, checked: v === val }), h("span", { text: l }))));
+  const kind = seg("kind", [["heartmori", "하트모리 커플 팩"], ["nemori", "네모리 기본 팩"], ["moriting", "모리팅 팩"]], "heartmori");
+  const art = seg("art", [["mix", "번갈아"], ["pink", "분홍만"], ["blue", "파랑만"]], "mix");
+  const artField = h("div", { class: "field", hidden: true }, h("span", { class: "lbl" }, "모리팅 스티커 색"), art, h("span", { class: "hint", text: "색은 꾸미기용이에요. 짝은 가입할 때 고른 성별로 맞춰요." }));
+  const count = h("input", { id: "cnt", type: "number", min: "1", max: "100", value: "10", inputmode: "numeric" });
+  const per = h("span", { class: "hint" });
+  const batch = h("input", { id: "batch", maxlength: "40", placeholder: "예: 12월 성수 팝업", autocomplete: "off" });
+  const msg = h("p", { class: "err", role: "alert" });
+  const btn = h("button", { class: "btn primary block", type: "submit" }, "QR 만들기");
+  const out = h("div", { class: "result" });
+  const kindVal = () => kind.querySelector("input:checked").value;
+  const sync = () => {
+    const k = kindVal();
+    artField.hidden = k !== "moriting";
+    per.textContent = k === "nemori" ? "팩 하나에 QR 2개(큰 것, 작은 것)가 들어가요. 한 번에 100팩까지." : k === "heartmori" ? "팩 하나에 QR 코드 1개가 분홍과 파랑 두 장으로 찍혀요." : "팩 하나에 QR 1개가 들어가요.";
+    count.max = k === "nemori" ? "100" : "200";
+  };
+  kind.addEventListener("change", sync); sync();
+  const form = h("form", { class: "card form", onsubmit: async e => {
+    e.preventDefault(); msg.textContent = "";
+    const k = kindVal(), n = parseInt(count.value, 10);
+    const packs = k === "nemori" ? Math.min(100, n) : Math.min(200, n);
+    if (!(packs >= 1)) { msg.textContent = "팩 개수를 1 이상으로 적어 주세요."; return count.focus(); }
+    await busy(btn, async () => {
+      try {
+        const rows = await rpc("ad_issue", { p_kind: k, p_count: k === "nemori" ? packs * 2 : packs, p_batch: batch.value.trim(), p_art: art.querySelector("input:checked").value });
+        lastIssue = { kind: k, rows, packs: group(k, rows) };
+        toast(KIND[k] + " QR " + rows.length + "개를 만들었어요", "check");
+        paintResult(out);
+      } catch (err) { if (err.message !== "stop") msg.textContent = errText(err); }
+    });
+  } },
+    h("h2", { text: "새 스티커 QR" }),
+    h("div", { class: "field" }, h("span", { class: "lbl" }, "종류"), kind),
+    artField,
+    h("div", { class: "field" }, h("label", { for: "cnt" }, "팩 개수"), count, per),
+    h("div", { class: "field" }, h("label", { for: "batch" }, "묶음 이름 (선택)"), batch, h("span", { class: "hint", text: "나중에 목록에서 이 이름으로 찾을 수 있어요." })),
+    h("p", { class: "note-line", text: "QR에 담길 주소: " + qrBase() + "…" }),
+    isLocal(qrBase()) ? h("p", { class: "err", text: "지금 주소가 이 컴퓨터 주소예요. 설정에서 배포한 사이트 주소로 바꾼 뒤 인쇄해 주세요." }) : null,
+    msg, btn);
+  p.replaceChildren(h("div", { class: "grid2" }, form, out));
+  if (lastIssue) paintResult(out);
+  else out.append(h("div", { class: "card tint-butter stack center" }, fig("hm-chuka", { w: "200px" }), h("p", { class: "soft", text: "QR을 만들면 여기에서 팩 시트를 미리 보고 인쇄할 수 있어요." })));
+}
+function group(kind, rows) {
+  const codes = rows.map(r => r.code), out = [];
+  if (kind === "nemori") for (let i = 0; i < codes.length; i += 2) out.push({ kind, codes: codes.slice(i, i + 2), art: "" });
+  else rows.forEach(r => out.push({ kind, codes: [r.code], art: r.art }));
+  return out;
+}
+async function sheetFor(pk) { return Mori.packSheet(pk.kind, pk.codes, { base: qrBase(), art: pk.art }); }
+async function blobOf(cv) { return new Promise(r => cv.toBlob(r, "image/png")); }
+async function save(cv, name) {
+  const url = URL.createObjectURL(await blobOf(cv));
+  const a = h("a", { href: url, download: name }); document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+async function paintResult(out) {
+  const L = lastIssue;
+  const prev = h("div", { class: "preview" }, h("p", { class: "soft small", text: "첫 팩 미리 보기를 그리는 중…" }));
+  const list = h("div", { class: "stack" });
+  out.replaceChildren(
+    h("div", { class: "card stack" },
+      h("div", { class: "split" }, h("h2", { text: KIND[L.kind] + " " + L.packs.length + "팩" }), h("span", { class: "chip leaf", text: "QR " + L.rows.length + "개" })),
+      prev,
+      h("div", { class: "row" },
+        h("button", { class: "btn primary", type: "button", html: ICON.print + "<span>모두 인쇄하기</span>", onclick: e => printPacks(L.packs, e.currentTarget) }),
+        h("button", { class: "btn", type: "button", html: ICON.download + "<span>코드 목록 CSV</span>", onclick: () => csv(L.rows) })),
+      h("p", { class: "note-line", text: "인쇄 창에서 'PDF로 저장'을 고르면 인쇄소에 보낼 파일이 돼요. A4 가로 한 장에 10×15cm 팩 두 개가 들어가요." })),
+    list);
+  list.append(...L.packs.slice(0, 40).map(pk => {
+    const thumb = h("img", { class: "thumb", alt: "", src: "data:," });
+    sheetFor(pk).then(cv => { thumb.src = cv.toDataURL("image/jpeg", .5); }).catch(() => {});
+    return h("div", { class: "packrow" }, thumb, h("div", { class: "stack", style: { gap: "6px" } },
+      h("span", { class: "codes", text: "#" + pk.codes.join("  #") }),
+      h("div", { class: "row" },
+        h("button", { class: "btn small", type: "button", onclick: async e => busy(e.currentTarget, async () => save(await sheetFor(pk), "모리팩-" + pk.codes.join("-") + ".png")) }, "팩 PNG"),
+        h("button", { class: "btn small ghost", type: "button", onclick: async e => busy(e.currentTarget, () => stickerPngs(pk.kind, pk.codes[0], pk.art)) }, "스티커만"))));
+  }));
+  if (L.packs.length > 40) list.append(h("p", { class: "soft small center", text: "나머지 " + (L.packs.length - 40) + "팩은 '모두 인쇄하기'와 스티커 목록에서 받을 수 있어요." }));
+  try {
+    const cv = await sheetFor(L.packs[0]);
+    prev.replaceChildren(h("img", { src: cv.toDataURL("image/png"), alt: "첫 팩 시트 미리 보기" }), h("span", { class: "soft small", text: "#" + L.packs[0].codes.join("  #") }));
+  } catch (e) { prev.replaceChildren(h("p", { class: "err", text: "미리 보기를 그리지 못했어요: " + errText(e) })); }
+}
+async function stickerPngs(kind, code, art) {
+  if (kind === "heartmori") {
+    await save(await Mori.stickerCanvas("hm-pinkqr", qrUrl("heartmori", code, "a"), 1.5), "하트모리-" + code + "-분홍.png");
+    await Mori.sleep(400);
+    await save(await Mori.stickerCanvas("hm-blueqr", qrUrl("heartmori", code, "b"), 1.5), "하트모리-" + code + "-파랑.png");
+  } else if (kind === "nemori") {
+    await save(await Mori.stickerCanvas("nm-bigqr", qrUrl("nemori", code), 1.5), "네모리-" + code + ".png");
+  } else {
+    await save(await Mori.stickerCanvas(art === "blue" ? "hm-blueqr" : "hm-pinkqr", qrUrl("moriting", code), 1.5), "모리팅-" + code + ".png");
+  }
+}
+async function printPacks(packs, btn) {
+  await busy(btn, async () => {
+    const box = $("#print");
+    box.replaceChildren();
+    for (let i = 0; i < packs.length; i++) {
+      btn.lastChild && (btn.lastChild.textContent = "그리는 중 " + (i + 1) + "/" + packs.length);
+      const cv = await sheetFor(packs[i]);
+      box.append(h("img", { src: URL.createObjectURL(await blobOf(cv)), alt: "" }));
+    }
+    await Promise.all(Array.from(box.querySelectorAll("img"), im => im.decode().catch(() => {})));
+    print();
+  });
+}
+function csv(rows) {
+  const lines = [["code", "kind", "batch", "url", "url_b"].join(",")].concat(rows.map(r => [r.code, r.kind, '"' + String(r.batch || "").replace(/"/g, '""') + '"',
+    qrUrl(r.kind, r.code, r.kind === "heartmori" ? "a" : ""), r.kind === "heartmori" ? qrUrl(r.kind, r.code, "b") : ""].join(",")));
+  Mori.download("모리-QR-" + Mori.dayKey() + ".csv", "﻿" + lines.join("\n"), "text/csv");
+}
+
+function vTags(p) {
+  const kind = h("select", { id: "fk" }, [["", "전체"], ["heartmori", "하트모리"], ["nemori", "네모리"], ["moriting", "모리팅"]].map(([v, l]) => h("option", { value: v, selected: v === list.kind }, l)));
+  const status = h("select", { id: "fs" }, [["all", "전체"], ["new", "아직 안 연 것"], ["used", "연 것"], ["banned", "멈춘 것"]].map(([v, l]) => h("option", { value: v, selected: v === list.status }, l)));
+  const q = h("input", { id: "fq", value: list.q, placeholder: "코드나 묶음 이름", autocomplete: "off" });
+  const body = h("div");
+  const go = () => { list.kind = kind.value; list.status = status.value; list.q = q.value.trim(); list.offset = 0; load(); };
+  kind.addEventListener("change", go); status.addEventListener("change", go);
+  let t; q.addEventListener("input", () => { clearTimeout(t); t = setTimeout(go, 350); });
+  async function load() {
+    body.replaceChildren(h("p", { class: "soft", text: "불러오는 중…" }));
+    let r;
+    try { r = await rpc("ad_tags", { p_kind: list.kind || null, p_q: list.q, p_status: list.status, p_limit: 50, p_offset: list.offset }); }
+    catch (e) { if (e.message !== "stop") body.replaceChildren(h("p", { class: "err", text: errText(e) })); return; }
+    if (!r.rows.length) { body.replaceChildren(h("div", { class: "card center stack" }, h("p", { class: "soft", text: "조건에 맞는 스티커가 없어요." }), h("button", { class: "btn small", type: "button", onclick: () => show("issue") }, "스티커 만들러 가기"))); return; }
+    const tr = r.rows.map(x => {
+      const st = x.banned ? ["banned", "멈춤"] : x.claimed_at ? ["used", "사용 중"] : ["new", "새 것"];
+      const ban = h("button", { class: "btn small" + (x.banned ? "" : " ghost"), type: "button" }, x.banned ? "다시 열기" : "멈추기");
+      ban.addEventListener("click", () => busy(ban, async () => {
+        if (!x.banned && !confirm("#" + x.code + " 스티커를 멈출까요? 이 QR로는 더 이상 열 수 없어요.")) return;
+        try { await rpc("ad_ban", { p_code: x.code, p_on: !x.banned }); toast(x.banned ? "다시 열었어요" : "멈췄어요", "check"); load(); } catch (e) { if (e.message !== "stop") toast(errText(e)); }
+      }));
+      const copy = h("button", { class: "btn small ghost", type: "button", html: ICON.copy + "<span>링크</span>", "aria-label": "#" + x.code + " QR 주소 복사" });
+      copy.addEventListener("click", async () => {
+        const u = qrUrl(x.kind, x.code, x.kind === "heartmori" ? "a" : "") + (x.kind === "heartmori" ? "\n" + qrUrl(x.kind, x.code, "b") : "");
+        try { await navigator.clipboard.writeText(u); toast("주소를 복사했어요", "check"); } catch { prompt("주소", u); }
+      });
+      return h("tr", null,
+        h("td", null, h("code", { text: x.code })),
+        h("td", { text: KIND[x.kind] + (x.kind === "moriting" ? (x.art === "blue" ? " 파랑" : " 분홍") : "") }),
+        h("td", { text: x.batch || "" }),
+        h("td", { text: Mori.when(x.created_at) }),
+        h("td", null, h("span", { class: "state-" + st[0], text: st[1] })),
+        h("td", { text: String(x.seats) + (x.kind === "heartmori" ? "/2" : "") }),
+        h("td", { text: x.kind === "moriting" ? "" : String(x.memos) }),
+        h("td", null, h("div", { class: "acts" },
+          h("a", { class: "btn small ghost", href: Mori.pageUrl(x.kind, x.code, x.kind === "heartmori" ? "a" : ""), target: "_blank", rel: "noopener" }, "열기"),
+          copy,
+          h("button", { class: "btn small ghost", type: "button", onclick: e => busy(e.currentTarget, () => stickerPngs(x.kind, x.code, x.art)) }, "스티커"),
+          ban)));
+    });
+    const pages = Math.ceil(r.total / 50), cur = Math.floor(list.offset / 50) + 1;
+    body.replaceChildren(
+      h("p", { class: "soft small", text: "모두 " + r.total + "개" }),
+      h("div", { class: "tbl-wrap" }, h("table", { class: "tbl" },
+        h("thead", null, h("tr", null, ["코드", "종류", "묶음", "만든 날", "상태", "자리", "쪽지", ""].map(t => h("th", { scope: "col", text: t })))),
+        h("tbody", null, tr))),
+      pages > 1 ? h("div", { class: "row", style: { justifyContent: "center" } },
+        h("button", { class: "btn small", type: "button", disabled: cur <= 1, onclick: () => { list.offset -= 50; load(); } }, "이전"),
+        h("span", { class: "soft", text: cur + " / " + pages }),
+        h("button", { class: "btn small", type: "button", disabled: cur >= pages, onclick: () => { list.offset += 50; load(); } }, "다음")) : "");
+  }
+  p.replaceChildren(
+    h("div", { class: "filters" },
+      h("div", { class: "field" }, h("label", { for: "fk" }, "종류"), kind),
+      h("div", { class: "field" }, h("label", { for: "fs" }, "상태"), status),
+      h("div", { class: "field grow" }, h("label", { for: "fq" }, "찾기"), q)),
+    body);
+  load();
+}
+
+async function vReports(p) {
+  let rs;
+  try { rs = await rpc("ad_reports"); } catch (e) { if (e.message !== "stop") p.replaceChildren(h("p", { class: "err", text: errText(e) })); return; }
+  reportCount = rs.length; paintTabs();
+  if (!rs.length) { p.replaceChildren(h("div", { class: "card center stack" }, fig("hm-bang", { w: "180px" }), h("p", { class: "soft", text: "처리할 모리팅 신고가 없어요." }))); return; }
+  p.replaceChildren(...rs.map(r => {
+    const done = ban => async e => busy(e.currentTarget, async () => {
+      try { await rpc("ad_report_done", { p_id: r.id, p_ban: ban }); toast(ban ? "멈추고 처리했어요" : "처리했어요", "check"); show("reports"); } catch (err) { if (err.message !== "stop") toast(errText(err)); }
+    });
+    return h("section", { class: "card report" },
+      h("div", { class: "split" }, h("h3", { text: (r.target_nick || "이름 없음") + " (#" + r.target + ")" }), h("span", { class: "soft small", text: Mori.when(r.at) })),
+      h("p", null, h("b", { text: "신고 내용: " }), r.reason),
+      r.recent && r.recent.length ? h("div", { class: "log", "aria-label": "최근 대화" }, r.recent.map(m => h("p", null, h("span", { class: m.who === "target" ? "t" : "soft", text: m.who === "target" ? "상대: " : "신고한 사람: " }), m.body))) : h("p", { class: "soft small", text: "남은 대화가 없어요." }),
+      h("div", { class: "row" },
+        r.banned ? h("span", { class: "chip", text: "이미 멈춘 스티커" }) : h("button", { class: "btn small primary", type: "button", onclick: done(true) }, "스티커 멈추고 처리"),
+        h("button", { class: "btn small", type: "button", onclick: done(false) }, "처리만 하기")));
+  }));
+}
+
+function vSettings(p) {
+  const base = h("input", { id: "base", value: qrBase(), autocomplete: "off", inputmode: "url" });
+  const ex = h("p", { class: "note-line" });
+  const paint = () => { const b = base.value.trim().replace(/\/?$/, "/"); ex.textContent = "예시: " + b + "heartmori.html?t=k7m2qx9a&s=a"; };
+  base.addEventListener("input", paint); paint();
+  p.replaceChildren(h("div", { class: "grid2" },
+    h("form", { class: "card form", onsubmit: e => {
+      e.preventDefault();
+      const v = base.value.trim();
+      if (!/^https?:\/\//.test(v)) { toast("https:// 로 시작하는 주소를 적어 주세요."); return; }
+      store.set("mf-qr-base", v.replace(/\/?$/, "/")); toast("QR 주소를 저장했어요", "check");
+    } },
+      h("h2", { text: "QR에 담을 사이트 주소" }),
+      h("div", { class: "field" }, h("label", { for: "base" }, "사이트 주소"), base, ex,
+        h("span", { class: "hint", text: "배포한 홈페이지 주소예요. 이미 인쇄한 스티커는 이 주소를 그대로 가리키니, 인쇄 뒤에는 바꾸지 마세요." })),
+      h("div", { class: "row" },
+        h("button", { class: "btn primary", type: "submit" }, "저장하기"),
+        h("button", { class: "btn ghost", type: "button", onclick: () => { store.del("mf-qr-base"); base.value = qrBase(); paint(); toast("지금 사이트 주소로 돌렸어요", "check"); } }, "지금 주소로"))),
+    h("div", { class: "card stack" },
+      h("h2", { text: Mori.mode === "live" ? "서버" : "체험 모드" }),
+      Mori.mode === "live"
+        ? h("p", { class: "soft small", text: "연결된 Supabase: " + Mori.CFG.SUPABASE_URL })
+        : h("p", { class: "soft small", text: Mori.reason === "setup" ? "서버 함수가 아직 없어요. supabase/schema.sql 을 실행하면 실제 서버로 바뀌어요." : "이 브라우저 안에서만 동작해요. 만든 스티커와 쪽지는 이 기기에만 남아요." }),
+      Mori.mode === "demo" ? h("button", { class: "btn small", type: "button", onclick: () => { if (confirm("체험으로 만든 스티커와 쪽지를 모두 지울까요?")) { Mori.demoReset(); lastIssue = null; toast("체험 기록을 지웠어요", "check"); } } }, "체험 기록 지우기") : null)));
+}
+
+boot();
+})();
+</script>
+</body>
+</html>
