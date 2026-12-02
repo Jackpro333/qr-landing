@@ -188,15 +188,18 @@
   const Live = {
     jwt: null,
     async rpc(name, args) {
-      let r;
+      let r, txt;
+      const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 15000);
       try {
         r = await fetch(CFG.SUPABASE_URL + "/rest/v1/rpc/" + name, {
           method: "POST",
           headers: { apikey: CFG.SUPABASE_ANON_KEY, Authorization: "Bearer " + (this.jwt || CFG.SUPABASE_ANON_KEY), "Content-Type": "application/json" },
-          body: JSON.stringify(args || {})
+          body: JSON.stringify(args || {}),
+          signal: ctl.signal
         });
+        txt = await r.text();
       } catch (e) { const x = new Error("network"); x.net = true; throw x; }
-      const txt = await r.text();
+      finally { clearTimeout(timer); }
       let data = null;
       try { data = txt ? JSON.parse(txt) : null; } catch { data = txt; }
       if (!r.ok) {
@@ -284,12 +287,16 @@
       { nick: "코코아모리", intro: "겨울엔 코코아, 여름엔 빙수", region: "부산", contact: "인스타 @cocoa.mori" }
     ];
     const BOT_LINES = ["안녕하세요! 스티커 어디에 붙이셨어요?", "저는 텀블러에 붙였어요 ㅎㅎ", "요즘 제일 좋아하는 간식이 뭐예요?", "오 저도 그거 좋아해요!", "주말엔 보통 뭐 하세요?", "대화 즐거웠어요. 마음에 들면 하트 눌러 주세요"];
+    const wantOf = x => x.want || (x.gender === "f" ? "m" : "f");
+    const fits = (p, x) => ["any", x.gender].includes(wantOf(p)) && ["any", p.gender].includes(wantOf(x));
     function mtView(code) {
       const p = db.mt[code], s = db.seats[seatKey(code, "a")];
       const res = {
-        me: Object.assign({}, s.profile, { gender: p.gender, born: p.birth_year, region: p.region, age_gap: p.age_gap }),
+        me: Object.assign({}, s.profile, { gender: p.gender, born: p.birth_year, region: p.region, age_gap: p.age_gap, want: wantOf(p) }),
         art: db.tags[code].art, state: p.state, waiting_since: p.waiting_since,
-        waiting: Object.values(db.mt).filter(x => x.state === "waiting" && x.gender !== p.gender && !db.tags[x.code].banned).length,
+        waiting: Object.values(db.mt).filter(x => x.state === "waiting" && x.code !== code && fits(p, x) && !db.tags[x.code].banned
+          && Math.abs(x.birth_year - p.birth_year) <= Math.min(p.age_gap, x.age_gap)
+          && !db.matches.some(m => (m.a === code && m.b === x.code) || (m.a === x.code && m.b === code))).length,
         match: null
       };
       if (p.match_id) {
@@ -309,9 +316,10 @@
     function botFor(me) {
       const b = BOT[Object.keys(db.mt).length % BOT.length];
       const code = rid(8);
-      db.tags[code] = { code, kind: "moriting", art: me.gender === "f" ? "blue" : "pink", batch: "체험 상대", created_at: now(), claimed_at: now(), banned: false, bot: true };
+      const w = wantOf(me), gen = w === "any" ? (me.gender === "f" ? "m" : "f") : w;
+      db.tags[code] = { code, kind: "moriting", art: gen === "m" ? "blue" : "pink", batch: "체험 상대", created_at: now(), claimed_at: now(), banned: false, bot: true };
       db.seats[seatKey(code, "a")] = { pin: "0000", fails: 0, profile: { nick: b.nick, intro: b.intro, contact: b.contact, look: [] }, created_at: now() };
-      db.mt[code] = { code, gender: me.gender === "f" ? "m" : "f", birth_year: me.birth_year + (Math.random() < .5 ? 1 : -1), region: me.region, age_gap: 99, state: "waiting", waiting_since: now(), match_id: null, bot: 0 };
+      db.mt[code] = { code, gender: gen, want: "any", birth_year: me.birth_year + (Math.random() < .5 ? 1 : -1), region: me.region, age_gap: 99, state: "waiting", waiting_since: now(), match_id: null, bot: 0 };
       return db.mt[code];
     }
 
@@ -337,7 +345,8 @@
           if (!by || by < 1950 || by > new Date().getFullYear() - 19) fail("adult");
           if (P.agree !== "yes") fail("agree");
           const gap = [3, 5, 10, 99].includes(+P.age_gap) ? +P.age_gap : 5;
-          db.mt[g.code] = { code: g.code, gender: P.gender, birth_year: by, region: reg, age_gap: gap, state: "idle", waiting_since: null, match_id: null };
+          const want = ["f", "m", "any"].includes(P.want) ? P.want : (P.gender === "f" ? "m" : "f");
+          db.mt[g.code] = { code: g.code, gender: P.gender, want, birth_year: by, region: reg, age_gap: gap, state: "idle", waiting_since: null, match_id: null };
         }
         db.seats[seatKey(g.code, p_side)] = { pin: p_pin, fails: 0, locked_until: null, profile: prof, created_at: now() };
         if (g.kind !== "moriting" && !db.spaces[g.code]) db.spaces[g.code] = { data: cleanSpace(g.kind, p_space, g.kind === "nemori"), hearts: 100, owned: [], created_at: now() };
@@ -369,6 +378,7 @@
           const reg = txt((p_patch || {}).region, 10), gap = +(p_patch || {}).age_gap;
           if (reg) db.mt[p_code].region = reg;
           if ([3, 5, 10, 99].includes(gap)) db.mt[p_code].age_gap = gap;
+          if (["f", "m", "any"].includes((p_patch || {}).want)) db.mt[p_code].want = p_patch.want;
         }
         return s.profile;
       },
@@ -474,7 +484,7 @@
         if (p.state === "matched") return mtView(g.code);
         if (p.state !== "waiting") Object.assign(p, { state: "waiting", waiting_since: now(), match_id: null });
         const met = c => db.matches.some(m => (m.a === g.code && m.b === c) || (m.a === c && m.b === g.code));
-        let c = Object.values(db.mt).filter(x => x.state === "waiting" && x.gender !== p.gender && x.code !== g.code && Math.abs(x.birth_year - p.birth_year) <= Math.min(p.age_gap, x.age_gap) && !met(x.code) && !db.tags[x.code].banned)
+        let c = Object.values(db.mt).filter(x => x.state === "waiting" && fits(p, x) && x.code !== g.code && Math.abs(x.birth_year - p.birth_year) <= Math.min(p.age_gap, x.age_gap) && !met(x.code) && !db.tags[x.code].banned)
           .sort((a, b) => ((b.region === p.region) - (a.region === p.region)) || a.waiting_since.localeCompare(b.waiting_since))[0];
         if (!c && Date.now() - Date.parse(p.waiting_since) > 3500) c = botFor(p);
         if (c) {

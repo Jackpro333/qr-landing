@@ -75,9 +75,12 @@ create table if not exists public.mt_profiles (
   state text not null default 'idle' check (state in ('idle', 'waiting', 'matched')),
   waiting_since timestamptz,
   match_id uuid,
-  seen_at timestamptz
+  seen_at timestamptz,
+  want text check (want in ('f', 'm', 'any'))
 );
 alter table public.mt_profiles add column if not exists seen_at timestamptz;
+alter table public.mt_profiles add column if not exists want text check (want in ('f', 'm', 'any'));
+update public.mt_profiles set want = case when gender = 'f' then 'm' else 'f' end where want is null;
 create index if not exists mt_profiles_wait_idx on public.mt_profiles (state, gender, waiting_since);
 
 create table if not exists public.mt_matches (
@@ -281,7 +284,7 @@ end $$;
 create or replace function public.mf_claim(p_code text, p_side text, p_pin text, p_profile jsonb default '{}', p_space jsonb default '{}')
 returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
-declare g mf_tags; prof jsonb; byear int; gap int; reg text; gen text;
+declare g mf_tags; prof jsonb; byear int; gap int; reg text; gen text; want text;
 begin
   select * into g from mf_tags where code = lower(coalesce(p_code, '')) for update;
   if g.code is null then raise exception 'unknown'; end if;
@@ -300,8 +303,10 @@ begin
     if gen not in ('f', 'm') or reg is null then raise exception 'bad_profile'; end if;
     if byear is null or byear < 1950 or byear > extract(year from now())::int - 19 then raise exception 'adult'; end if;
     if gap not in (3, 5, 10, 99) then gap := 5; end if;
+    want := p_profile ->> 'want';
+    if want is null or want not in ('f', 'm', 'any') then want := case when gen = 'f' then 'm' else 'f' end; end if;
     if p_profile ->> 'agree' is distinct from 'yes' then raise exception 'agree'; end if;
-    insert into mt_profiles (code, gender, birth_year, region, age_gap) values (g.code, gen, byear, reg, gap);
+    insert into mt_profiles (code, gender, birth_year, region, age_gap, want) values (g.code, gen, byear, reg, gap, want);
   end if;
 
   insert into mf_seats (code, side, pin_hash, profile) values (g.code, p_side, crypt(p_pin, gen_salt('bf', 8)), prof);
@@ -372,6 +377,7 @@ begin
     gap := nullif(p_patch ->> 'age_gap', '')::int;
     if reg is not null then update mt_profiles set region = reg where code = g.code; end if;
     if gap in (3, 5, 10, 99) then update mt_profiles set age_gap = gap where code = g.code; end if;
+    if p_patch ->> 'want' in ('f', 'm', 'any') then update mt_profiles set want = p_patch ->> 'want' where code = g.code; end if;
   end if;
   return r;
 end $$;
@@ -540,6 +546,12 @@ begin
 end $$;
 
 
+create or replace function public.mt_fits(p_gender text, p_want text, x_gender text, x_want text) returns boolean
+language sql immutable as $$
+  select coalesce(p_want, case when p_gender = 'f' then 'm' else 'f' end) in ('any', x_gender)
+     and coalesce(x_want, case when x_gender = 'f' then 'm' else 'f' end) in ('any', p_gender)
+$$;
+
 create or replace function public.mt_view(p_code text) returns jsonb
 language plpgsql stable security definer set search_path = public, extensions as $$
 declare p mt_profiles; s mf_seats; m mt_matches; other text; op mt_profiles; os mf_seats; first boolean; res jsonb;
@@ -547,10 +559,15 @@ begin
   select * into p from mt_profiles where code = p_code;
   select * into s from mf_seats where code = p_code and side = 'a';
   res := jsonb_build_object(
-    'me', s.profile || jsonb_build_object('gender', p.gender, 'born', p.birth_year, 'region', p.region, 'age_gap', p.age_gap),
+    'me', s.profile || jsonb_build_object('gender', p.gender, 'born', p.birth_year, 'region', p.region, 'age_gap', p.age_gap,
+      'want', coalesce(p.want, case when p.gender = 'f' then 'm' else 'f' end)),
     'art', (select art from mf_tags where code = p_code),
     'state', p.state, 'waiting_since', p.waiting_since,
-    'waiting', (select count(*) from mt_profiles x join mf_tags t on t.code = x.code where x.state = 'waiting' and x.gender <> p.gender and not t.banned),
+    'waiting', (select count(*) from mt_profiles x join mf_tags t on t.code = x.code
+      where x.state = 'waiting' and x.code <> p.code and not t.banned
+        and mt_fits(p.gender, p.want, x.gender, x.want)
+        and abs(x.birth_year - p.birth_year) <= least(p.age_gap, x.age_gap)
+        and not exists (select 1 from mt_matches mm where (mm.a = p.code and mm.b = x.code) or (mm.a = x.code and mm.b = p.code))),
     'match', null);
   if p.match_id is not null then
     select * into m from mt_matches where id = p.match_id;
@@ -610,7 +627,7 @@ begin
     update mt_profiles set state = 'waiting', waiting_since = now(), match_id = null where code = g.code;
   end if;
   select x.* into c from mt_profiles x
-  where x.state = 'waiting' and x.gender <> p.gender and x.code <> g.code
+  where x.state = 'waiting' and x.code <> g.code and mt_fits(p.gender, p.want, x.gender, x.want)
     and abs(x.birth_year - p.birth_year) <= least(p.age_gap, x.age_gap)
     and not exists (select 1 from mt_matches mm where (mm.a = g.code and mm.b = x.code) or (mm.a = x.code and mm.b = g.code))
     and not exists (select 1 from mf_tags t where t.code = x.code and t.banned)
