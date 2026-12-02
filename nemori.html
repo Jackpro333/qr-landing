@@ -6,7 +6,6 @@
 <title>네모리 · 내 물건의 일기장</title>
 <meta name="description" content="오래 쓴 물건에 QR 스티커를 붙이고, 찍을 때마다 쪽지를 남겨요. 네모리가 쪽지를 대신 말해 줘요.">
 <meta name="theme-color" content="#fff6e3">
-<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="네모리">
 <link rel="manifest" href="nemori.webmanifest">
 <link rel="icon" href="assets/icons/nemori-192.png">
@@ -154,7 +153,7 @@ function intro() {
       h("button", { class: "btn primary block", type: "submit" }, "일기장 열기")),
     Mori.mode === "demo" ? h("div", { class: "card tint-butter stack center" },
       h("h3", { text: "스티커 없이 먼저 써 보기" }),
-      h("p", { class: "soft small", text: "체험용 스티커를 하나 만들어요. 기록은 이 기기에만 남아요." }),
+      h("p", { class: "soft small", text: "체험용 스티커를 하나 만들어요. 기록은 이 브라우저에만 남아요." }),
       h("button", { class: "btn block", type: "button", onclick: () => { location.href = Mori.pageUrl(PAGE, Mori.demoIssue(PAGE)); } }, "체험용 일기장 만들기")) : null,
     h("p", { class: "center" }, h("a", { class: "link", href: "index.html" }, "모리 패밀리 홈"))));
 }
@@ -185,7 +184,7 @@ function setup() {
     } },
       h("div", { class: "field" }, h("label", { for: "item" }, "어떤 물건이에요?"), name),
       h("div", { class: "field" }, h("label", { for: "since" }, "언제부터 함께했어요? (선택)"), since),
-      h("div", { class: "field" }, h("span", { class: "lbl" }, "비밀번호 4자리"), pin.el, h("span", { class: "hint center", text: "다른 폰에서 열 때만 물어봐요." })),
+      h("div", { class: "field" }, h("span", { class: "lbl" }, "비밀번호 4자리"), pin.el, h("span", { class: "hint center", text: "다른 브라우저에서 열 때만 물어봐요." })),
       msg, btn)));
   name.focus();
 }
@@ -207,7 +206,7 @@ function unlock() {
   mount(screen(h("div", { class: "wake" },
     fig("nm-kkam", { w: "160px" }),
     h("h1", { text: "누구의 물건인가요?" }),
-    h("p", { class: "soft", text: "이 폰에서는 처음 열어요. 일기장 비밀번호 4자리를 눌러 주세요." }),
+    h("p", { class: "soft", text: "이 브라우저에서는 처음 열어요. 일기장 비밀번호 4자리를 눌러 주세요." }),
     pin.el, msg)));
   pin.focus();
 }
@@ -349,8 +348,8 @@ function vMe() {
     h("section", { class: "menu-list" },
       h("button", { class: "btn", type: "button", html: ICON.download + "<span>일기장 내려받기</span>", onclick: exportAll }),
       h("button", { class: "btn", type: "button", html: ICON.lock + "<span>비밀번호 바꾸기</span>", onclick: changePin }),
-      h("button", { class: "btn ghost", type: "button", onclick: logout }, "이 폰에서 나가기")),
-    h("p", { class: "soft small center", text: "홈 화면에 추가하면 앱처럼 열려요." }))];
+      h("button", { class: "btn ghost", type: "button", onclick: logout }, "이 브라우저에서 나가기")),
+    h("p", { class: "soft small center", text: "나가도 일기장 기록은 그대로예요. 다시 열 때 비밀번호를 한 번 물어봐요." }))];
 }
 function row(label, value, onEdit) {
   return h("div", { class: "split" }, h("span", null, h("span", { class: "soft small", text: label }), h("br"), h("b", { text: value })), h("button", { class: "btn small", type: "button", onclick: onEdit }, "바꾸기"));
@@ -380,7 +379,7 @@ function changePin() {
   });
 }
 async function logout() {
-  if (!confirm("이 폰에서 나갈까요? 다시 열 때 비밀번호를 물어봐요.")) return;
+  if (!confirm("이 브라우저에서 나갈까요? 다시 열 때 비밀번호를 물어봐요.")) return;
   try { await call("mf_bye"); } catch {}
   Mori.seat.clear(S.code, "a"); Mori.last.clear(PAGE);
   location.href = Mori.pageUrl(PAGE);

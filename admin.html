@@ -103,7 +103,8 @@ async function rpc(name, args) {
 async function boot() {
   try { await Mori.init(); }
   catch { desk.replaceChildren(h("div", { class: "wake" }, h("h1", { text: "연결할 수 없어요" }), h("p", { class: "soft", text: Mori.ERR.network }), h("button", { class: "btn primary", type: "button", onclick: () => location.reload() }, "다시 시도"))); return; }
-  const bar = Mori.modeBar(); if (bar) $("#mode").replaceChildren(bar);
+  if (Mori.mode === "demo" && Mori.reason !== "asked") return offline();
+  const bar = Mori.modeBar("admin.html"); if (bar) $("#mode").replaceChildren(bar);
   if (Mori.mode === "demo") return login();
   const s = saved();
   if (s) {
@@ -113,6 +114,15 @@ async function boot() {
   }
   login();
 }
+function offline() {
+  const why = Mori.reason === "config" ? "assets/config.js에 Supabase 주소와 키가 비어 있어요." : "Supabase에 서버 함수가 아직 없어요. supabase/schema.sql을 실행해 주세요.";
+  desk.replaceChildren(h("div", { class: "wake" },
+    h("h1", { text: "서버에 연결되지 않았어요" }),
+    h("p", { class: "soft", text: why + " 이 상태로 만든 QR은 폰에서 열리지 않아서 관리실을 열지 않았어요." }),
+    h("div", { class: "row" },
+      h("button", { class: "btn primary", type: "button", onclick: () => location.reload() }, "다시 시도"),
+      h("a", { class: "btn ghost", href: "admin.html?demo" }, "체험 모드로 둘러보기"))));
+}
 function login(msgText) {
   const email = h("input", { id: "em", type: "email", autocomplete: "username", required: true });
   const pw = h("input", { id: "pw", type: "password", autocomplete: "current-password", required: true });
@@ -121,7 +131,7 @@ function login(msgText) {
   const demo = Mori.mode === "demo";
   desk.replaceChildren(h("div", { class: "login card stack-lg" },
     h("div", { class: "stack center" }, fig("nm-ppu", { w: "130px" }), h("h1", { text: "모리 관리실" }),
-      h("p", { class: "soft small", text: demo ? "체험 모드예요. 이 브라우저 안에서만 스티커를 만들어 볼 수 있어요." : "Supabase에 만든 관리자 계정으로 들어가요." })),
+      h("p", { class: "soft small", text: demo ? "체험 모드예요. 여기서 만든 QR은 이 브라우저에서만 열리고, 폰으로 찍으면 열리지 않아요." : "Supabase에 만든 관리자 계정으로 들어가요." })),
     h("form", { class: "form", onsubmit: async e => {
       e.preventDefault(); msg.textContent = "";
       if (demo) return open();
@@ -223,6 +233,7 @@ function vIssue(p) {
     h("div", { class: "field" }, h("label", { for: "cnt" }, "팩 개수"), count, per),
     h("div", { class: "field" }, h("label", { for: "batch" }, "묶음 이름 (선택)"), batch, h("span", { class: "hint", text: "나중에 목록에서 이 이름으로 찾을 수 있어요." })),
     h("p", { class: "note-line", text: "QR에 담길 주소: " + qrBase() + "…" }),
+    Mori.mode === "demo" ? h("p", { class: "err", text: "체험 모드라 이 QR은 이 브라우저에서만 열려요. 폰으로 찍으면 등록되지 않은 QR로 나와요." }) : null,
     isLocal(qrBase()) ? h("p", { class: "err", text: "지금 주소가 이 컴퓨터 주소예요. 설정에서 배포한 사이트 주소로 바꾼 뒤 인쇄해 주세요." }) : null,
     msg, btn);
   p.replaceChildren(h("div", { class: "grid2" }, form, out));
@@ -401,7 +412,7 @@ function vSettings(p) {
       h("h2", { text: Mori.mode === "live" ? "서버" : "체험 모드" }),
       Mori.mode === "live"
         ? h("p", { class: "soft small", text: "연결된 Supabase: " + Mori.CFG.SUPABASE_URL })
-        : h("p", { class: "soft small", text: Mori.reason === "setup" ? "서버 함수가 아직 없어요. supabase/schema.sql 을 실행하면 실제 서버로 바뀌어요." : "이 브라우저 안에서만 동작해요. 만든 스티커와 쪽지는 이 기기에만 남아요." }),
+        : h("p", { class: "soft small", text: Mori.reason === "setup" ? "서버 함수가 아직 없어요. supabase/schema.sql 을 실행하면 실제 서버로 바뀌어요." : "이 브라우저 안에서만 동작해요. 만든 스티커와 쪽지는 이 브라우저에만 남아요." }),
       Mori.mode === "demo" ? h("button", { class: "btn small", type: "button", onclick: () => { if (confirm("체험으로 만든 스티커와 쪽지를 모두 지울까요?")) { Mori.demoReset(); lastIssue = null; toast("체험 기록을 지웠어요", "check"); } } }, "체험 기록 지우기") : null)));
 }
 

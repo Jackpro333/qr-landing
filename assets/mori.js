@@ -144,7 +144,7 @@
   }
 
   const ERR = {
-    auth: "이 기기의 열쇠가 맞지 않아요. 비밀번호로 다시 열어 주세요.",
+    auth: "이 브라우저에 저장된 열쇠가 맞지 않아요. 비밀번호로 다시 열어 주세요.",
     unknown: "등록되지 않은 QR이에요. 스티커 아래 코드를 다시 확인해 주세요.",
     banned: "사용이 멈춘 스티커예요. 판매처에 문의해 주세요.",
     bad_pin: "비밀번호는 숫자 4자리예요.",
@@ -165,7 +165,7 @@
     title: "갖고 싶은 걸 적어 주세요.",
     ended: "대화가 끝났어요.",
     admin: "관리자 계정이 아니에요.",
-    full: "이 기기의 저장 공간이 가득 찼어요. 사진을 줄여 주세요.",
+    full: "브라우저 저장 공간이 가득 찼어요. 사진을 줄여 주세요.",
     photo: "사진을 올리지 못했어요.",
     kind: "이 페이지에서 열 수 없는 스티커예요.",
     network: "인터넷 연결을 확인하고 다시 시도해 주세요.",
@@ -578,10 +578,9 @@
     $, $$, h, store, rid, uuid, still, params, sleep, clamp, josa, dayKey, dayNum, when, longDate,
     toast, sheet, sheetHead, busy, confetti, errText, ERR,
     async init() {
-      if (params.has("demo")) store.set("mf-demo", "1");
-      if (params.has("live") || (params.has("t") && !params.has("demo"))) store.del("mf-demo");
+      store.del("mf-demo");
       if (!CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY) { this.mode = "demo"; this.reason = "config"; return this.mode; }
-      if (store.get("mf-demo") === "1") { this.mode = "demo"; this.reason = "asked"; return this.mode; }
+      if (params.has("demo")) { this.mode = "demo"; this.reason = "asked"; return this.mode; }
       try {
         await Live.rpc("mf_ping", {});
         this.mode = "live";
@@ -596,10 +595,10 @@
     demoReset() { Demo.reset(); },
     setJwt(t) { Live.jwt = t; },
     login(email, pw) { return Live.login(email, pw); },
-    modeBar() {
+    modeBar(endPage = "index.html") {
       if (this.mode === "live") return null;
-      const msg = this.reason === "setup" ? "서버 설정 전이라 체험 모드예요. 기록은 이 기기에만 남아요." : "체험 모드예요. 기록은 이 기기에만 남아요.";
-      const out = this.reason === "asked" ? h("a", { href: location.href.split(/[?#]/)[0].replace(/[^/]*$/, "") + "index.html?live" }, "체험 끝내기") : null;
+      const msg = this.reason === "setup" ? "서버 설정 전이라 체험 모드예요. 기록은 이 브라우저에만 남아요." : "체험 모드예요. 기록은 이 브라우저에만 남아요.";
+      const out = this.reason === "asked" ? h("a", { href: location.href.split(/[?#]/)[0].replace(/[^/]*$/, "") + endPage }, "체험 끝내기") : null;
       return h("div", { class: "modebar", role: "note" }, msg, out ? " " : null, out);
     },
     seat: {

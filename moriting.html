@@ -6,7 +6,6 @@
 <title>모리팅 · 짝을 찾는 모리</title>
 <meta name="description" content="스티커를 찍고 짝 찾기를 누르면 이성 모리와 이어 줘요. 둘 다 하트를 누르면 연락처가 열려요.">
 <meta name="theme-color" content="#fff6e3">
-<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="모리팅">
 <link rel="manifest" href="moriting.webmanifest">
 <link rel="icon" href="assets/icons/moriting-192.png">
@@ -182,7 +181,7 @@ function signup() {
       h("div", { class: "field" }, h("label", { for: "contact" }, "연락 방법 (선택)"), contact, h("span", { class: "hint", text: "둘 다 하트를 눌렀을 때만 상대에게 보여요. 전화번호보다 오픈채팅이나 SNS 아이디를 권해요." })),
       h("label", { class: "check", for: "adult" }, adult, h("span", { text: "만 19세 이상이에요." })),
       h("label", { class: "check", for: "manners" }, manners, h("span", { text: "돈을 요구하거나 불쾌한 말을 하지 않을게요. 어기면 스티커가 멈출 수 있어요." })),
-      h("div", { class: "field" }, h("span", { class: "lbl" }, "비밀번호 4자리"), pin.el, h("span", { class: "hint center", text: "다른 폰에서 열 때만 물어봐요." })),
+      h("div", { class: "field" }, h("span", { class: "lbl" }, "비밀번호 4자리"), pin.el, h("span", { class: "hint center", text: "다른 브라우저에서 열 때만 물어봐요." })),
       msg, btn)));
   nick.focus();
 }
@@ -203,7 +202,7 @@ function unlock() {
   mount(screen(h("div", { class: "wake" },
     fig(artOf(S.peekArt), { w: "150px" }),
     h("h1", { text: "다시 만나서 반가워요" }),
-    h("p", { class: "soft", text: "이 폰에서는 처음 열어요. 비밀번호 4자리를 눌러 주세요." }),
+    h("p", { class: "soft", text: "이 브라우저에서는 처음 열어요. 비밀번호 4자리를 눌러 주세요." }),
     pin.el, msg)));
   pin.focus();
 }
@@ -404,7 +403,7 @@ function settings() {
       msg, btn,
       h("div", { class: "row", style: { justifyContent: "space-between" } },
         h("button", { class: "btn small ghost", type: "button", html: ICON.lock + "<span>비밀번호 바꾸기</span>", onclick: () => { close(); changePin(); } }),
-        h("button", { class: "btn small ghost", type: "button", onclick: logout }, "이 폰에서 나가기")))];
+        h("button", { class: "btn small ghost", type: "button", onclick: logout }, "이 브라우저에서 나가기")))];
   }, { label: "내 정보와 설정" });
 }
 function changePin() {
@@ -420,7 +419,7 @@ function changePin() {
   });
 }
 async function logout() {
-  if (!confirm("이 폰에서 나갈까요? 다시 열 때 비밀번호를 물어봐요.")) return;
+  if (!confirm("이 브라우저에서 나갈까요? 다시 열 때 비밀번호를 물어봐요.")) return;
   try { await call("mf_bye", { p_side: "a" }); } catch {}
   Mori.seat.clear(S.code, "a"); Mori.last.clear(PAGE);
   location.href = Mori.pageUrl(PAGE);

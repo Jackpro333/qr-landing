@@ -6,7 +6,6 @@
 <title>하트모리 · 우리 집</title>
 <meta name="description" content="분홍과 파랑 스티커 두 장으로 여는 둘만의 집. 냉장고에 쪽지를 붙이면 하트모리가 대신 말해 줘요.">
 <meta name="theme-color" content="#fff6e3">
-<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="하트모리">
 <link rel="manifest" href="heartmori.webmanifest">
 <link rel="icon" href="assets/icons/heartmori-192.png">
@@ -253,7 +252,7 @@ function intro() {
       h("button", { class: "btn primary block", type: "submit" }, "우리 집 열기")),
     Mori.mode === "demo" ? h("div", { class: "card tint-pink stack center" },
       h("h3", { text: "스티커 없이 먼저 써 보기" }),
-      h("p", { class: "soft small", text: "체험용 스티커 한 쌍을 만들어요. 기록은 이 기기에만 남아요." }),
+      h("p", { class: "soft small", text: "체험용 스티커 한 쌍을 만들어요. 기록은 이 브라우저에만 남아요." }),
       h("button", { class: "btn block", type: "button", onclick: () => { location.href = Mori.pageUrl(PAGE, Mori.demoIssue(PAGE), "a"); } }, "체험용 집 만들기")) : null,
     h("p", { class: "center" }, h("a", { class: "link", href: "index.html" }, "모리 패밀리 홈"))));
 }
@@ -286,7 +285,7 @@ function setup() {
   } },
     h("div", { class: "field" }, h("label", { for: "name" }, "짝꿍이 부를 내 이름"), name),
     other ? null : h("div", { class: "field" }, h("label", { for: "met" }, "처음 만난 날"), metIn, h("span", { class: "hint", text: "기념일 도장과 만난 지 며칠째인지 세는 데 써요. 나중에 바꿀 수 있어요." })),
-    h("div", { class: "field" }, h("span", { class: "lbl" }, "내 비밀번호 4자리"), pin.el, h("span", { class: "hint center", text: "새 폰에서 열 때만 물어봐요. 짝꿍과 따로 정해요." })),
+    h("div", { class: "field" }, h("span", { class: "lbl" }, "내 비밀번호 4자리"), pin.el, h("span", { class: "hint center", text: "다른 브라우저에서 열 때만 물어봐요. 짝꿍과 따로 정해요." })),
     msg, btn);
   mount(screen(
     h("div", { class: "wake" },
@@ -317,7 +316,7 @@ function unlock() {
   mount(screen(h("div", { class: "wake" },
     fig(S.side === "a" ? "hm-pinkqr" : "hm-blueqr", { w: "170px" }),
     h("h1", { text: nm + "의 자리예요" }),
-    h("p", { class: "soft", text: "이 폰에서는 처음 열어요. 비밀번호 4자리를 눌러 주세요." }),
+    h("p", { class: "soft", text: "이 브라우저에서는 처음 열어요. 비밀번호 4자리를 눌러 주세요." }),
     pin.el, msg,
     h("button", { class: "link", type: "button", onclick: () => { location.href = Mori.pageUrl(PAGE, S.code, sw); } }, "내 자리는 " + (swName || COLORNAME[sw]) + " 쪽이에요"))));
   pin.focus();
@@ -792,8 +791,8 @@ function vMe() {
     h("section", { class: "menu-list" },
       h("button", { class: "btn", type: "button", html: ICON.download + "<span>추억 내려받기</span>", onclick: exportAll }),
       h("button", { class: "btn", type: "button", html: ICON.lock + "<span>비밀번호 바꾸기</span>", onclick: changePin }),
-      h("button", { class: "btn ghost", type: "button", onclick: logout }, "이 폰에서 나가기")),
-    h("p", { class: "soft small center", text: "홈 화면에 추가하면 앱처럼 열려요. 새로 열 때 비밀번호를 한 번 물어봐요." }))];
+      h("button", { class: "btn ghost", type: "button", onclick: logout }, "이 브라우저에서 나가기")),
+    h("p", { class: "soft small center", text: "나가도 우리 집 기록은 그대로예요. 다시 열 때 비밀번호를 한 번 물어봐요." }))];
 }
 function infoRow(label, value, onEdit) {
   return h("div", { class: "split" }, h("span", null, h("span", { class: "soft small", text: label }), h("br"), h("b", { text: value })), h("button", { class: "btn small", type: "button", onclick: onEdit }, "바꾸기"));
@@ -825,11 +824,11 @@ function changePin() {
       await busy(btn, async () => { try { await call("mf_pin", { p_new: pin.val() }); close(); toast("비밀번호를 바꿨어요", "check"); } catch (e) { msg.textContent = errText(e); } });
     } }, "바꾸기");
     setTimeout(() => pin.focus(), 50);
-    return [sheetHead("새 비밀번호", close), h("div", { class: "stack" }, h("p", { class: "soft small center", text: "바꾸면 다른 폰에서는 새 비밀번호로 다시 열어야 해요." }), pin.el, msg, btn)];
+    return [sheetHead("새 비밀번호", close), h("div", { class: "stack" }, h("p", { class: "soft small center", text: "바꾸면 다른 브라우저에서는 새 비밀번호로 다시 열어야 해요." }), pin.el, msg, btn)];
   });
 }
 async function logout() {
-  if (!confirm("이 폰에서 나갈까요? 다시 열 때 비밀번호를 물어봐요.")) return;
+  if (!confirm("이 브라우저에서 나갈까요? 다시 열 때 비밀번호를 물어봐요.")) return;
   try { await call("mf_bye"); } catch {}
   Mori.seat.clear(S.code, S.side); Mori.last.clear(PAGE);
   location.href = Mori.pageUrl(PAGE);

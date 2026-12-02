@@ -5,7 +5,7 @@
   "lang": "ko",
   "start_url": "nemori.html",
   "scope": "./",
-  "display": "standalone",
+  "display": "browser",
   "background_color": "#fff6e3",
   "theme_color": "#fff6e3",
   "icons": [
