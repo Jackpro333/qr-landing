@@ -74,8 +74,10 @@ create table if not exists public.mt_profiles (
   age_gap int not null default 5,
   state text not null default 'idle' check (state in ('idle', 'waiting', 'matched')),
   waiting_since timestamptz,
-  match_id uuid
+  match_id uuid,
+  seen_at timestamptz
 );
+alter table public.mt_profiles add column if not exists seen_at timestamptz;
 create index if not exists mt_profiles_wait_idx on public.mt_profiles (state, gender, waiting_since);
 
 create table if not exists public.mt_matches (
@@ -86,8 +88,11 @@ create table if not exists public.mt_matches (
   b_like boolean not null default false,
   created_at timestamptz not null default now(),
   ended_at timestamptz,
-  ended_by text
+  ended_by text,
+  last_at timestamptz not null default now()
 );
+alter table public.mt_matches add column if not exists last_at timestamptz not null default now();
+create index if not exists mt_matches_open_idx on public.mt_matches (last_at) where ended_at is null;
 create index if not exists mt_matches_a_idx on public.mt_matches (a);
 create index if not exists mt_matches_b_idx on public.mt_matches (b);
 
@@ -555,7 +560,7 @@ begin
     select * into os from mf_seats where code = other and side = 'a';
     res := res || jsonb_build_object('match', jsonb_build_object(
       'id', m.id, 'at', m.created_at,
-      'ended', m.ended_at is not null, 'ended_by_me', m.ended_by = p_code,
+      'ended', m.ended_at is not null, 'ended_by_me', m.ended_by = p_code, 'quiet', coalesce(m.ended_by = 'quiet', false),
       'i_like', case when first then m.a_like else m.b_like end,
       'both', m.a_like and m.b_like,
       'partner', jsonb_build_object(
@@ -570,12 +575,24 @@ begin
   return res;
 end $$;
 
+create or replace function public.mt_sweep() returns void
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  with q as (
+    update mt_matches set ended_at = now(), ended_by = 'quiet'
+    where ended_at is null and last_at < now() - interval '24 hours'
+    returning id)
+  update mt_profiles set state = 'idle' where state = 'matched' and match_id in (select id from q);
+end $$;
+
 create or replace function public.mt_me(p_code text, p_token text) returns jsonb
 language plpgsql security definer set search_path = public, extensions as $$
 declare g mf_tags;
 begin
   g := mf_need(p_code, 'a', p_token);
   if g.kind <> 'moriting' then raise exception 'kind'; end if;
+  perform mt_sweep();
+  update mt_profiles set seen_at = now() where code = g.code;
   return mt_view(g.code);
 end $$;
 
@@ -585,7 +602,9 @@ declare g mf_tags; p mt_profiles; c mt_profiles; mid uuid;
 begin
   g := mf_need(p_code, 'a', p_token);
   if g.kind <> 'moriting' then raise exception 'kind'; end if;
+  perform mt_sweep();
   select * into p from mt_profiles where code = g.code for update;
+  update mt_profiles set seen_at = now() where code = g.code;
   if p.state = 'matched' then return mt_view(g.code); end if;
   if p.state <> 'waiting' then
     update mt_profiles set state = 'waiting', waiting_since = now(), match_id = null where code = g.code;
@@ -595,7 +614,7 @@ begin
     and abs(x.birth_year - p.birth_year) <= least(p.age_gap, x.age_gap)
     and not exists (select 1 from mt_matches mm where (mm.a = g.code and mm.b = x.code) or (mm.a = x.code and mm.b = g.code))
     and not exists (select 1 from mf_tags t where t.code = x.code and t.banned)
-  order by (x.region = p.region) desc, x.waiting_since asc
+  order by coalesce(x.seen_at > now() - interval '2 minutes', false) desc, (x.region = p.region) desc, x.waiting_since asc
   limit 1
   for update of x skip locked;
   if c.code is not null then
@@ -625,6 +644,8 @@ begin
   if char_length(b) < 1 or char_length(b) > 300 then raise exception 'body'; end if;
   if (select count(*) from mf_memos where space = 'mt:' || m.id::text and side = g.code and created_at > now() - interval '1 minute') > 10 then raise exception 'slow'; end if;
   insert into mf_memos (space, side, body) values ('mt:' || m.id::text, g.code, b);
+  update mt_matches set last_at = now() where id = m.id;
+  update mt_profiles set seen_at = now() where code = g.code;
   return mt_view(g.code);
 end $$;
 
@@ -635,7 +656,8 @@ begin
   g := mf_need(p_code, 'a', p_token);
   select * into p from mt_profiles where code = g.code;
   update mt_matches set a_like = case when a = g.code then true else a_like end,
-                        b_like = case when b = g.code then true else b_like end
+                        b_like = case when b = g.code then true else b_like end,
+                        last_at = now()
   where id = p.match_id and ended_at is null;
   return mt_view(g.code);
 end $$;

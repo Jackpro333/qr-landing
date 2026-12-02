@@ -248,20 +248,21 @@ function vHome() {
   const v = S.v, m = v.match;
   const other = v.me.gender === "f" ? "남자" : "여자";
   const ended = m && m.ended;
-  const bubble = ended ? (m.both ? "좋은 인연이었어! 연락해 봐" : m.ended_by_me ? "다음 인연을 찾아볼까?" : "상대가 대화를 끝냈어. 괜찮아, 또 찾자!") : "같이 짝 찾으러 갈까?";
+  const bubble = ended ? (m.both ? "좋은 인연이었어! 연락해 봐" : m.ended_by_me ? "다음 인연을 찾아볼까?" : m.quiet ? "한동안 쪽지가 없어서 대화가 끝났어. 또 찾자!" : "상대가 대화를 끝냈어. 괜찮아, 또 찾자!") : "같이 짝 찾으러 갈까?";
   mount(screen(top("모리팅"),
     duoStage(bubble, ""),
     ended && m.both ? contactCard(m) : null,
     h("section", { class: "card stack center" },
       h("p", { class: "waiting-line", text: v.waiting ? "지금 짝을 찾는 " + other + " 모리 " + v.waiting + "명" : "지금 짝을 찾는 " + other + " 모리가 없어요. 먼저 기다리면 오는 대로 이어 줘요." }),
       h("button", { class: "btn primary block", type: "button", onclick: e => busy(e.currentTarget, find) }, ended ? "새 짝 찾기" : "짝 찾기"),
-      h("p", { class: "soft small", text: "나이 차이 " + gapLabel(v.me.age_gap) + ", 같은 지역(" + v.me.region + ")을 먼저 찾아요. 한 번 만난 모리와는 다시 이어지지 않아요." })),
+      h("p", { class: "soft small", text: "나이 차이 " + gapLabel(v.me.age_gap) + " 안에서, 지금 들어와 있는 모리와 같은 지역(" + v.me.region + ")을 먼저 이어 줘요. 한 번 만난 모리와는 다시 이어지지 않아요." })),
     h("section", { class: "card tint-butter stack" },
       h("h3", { text: "이렇게 이어져요" }),
       h("ol", { class: "rules" },
         h("li", { text: "짝 찾기를 누르면 이성 모리와 이어져요." }),
         h("li", { text: "쪽지로 이야기를 나눠요. 상대 모리가 쪽지를 대신 말해 줘요." }),
-        h("li", { text: "둘 다 하트를 누르면 연락 방법이 열려요." })))));
+        h("li", { text: "둘 다 하트를 누르면 연락 방법이 열려요." }),
+        h("li", { text: "하루 동안 쪽지나 하트가 없으면 대화가 저절로 끝나요." })))));
 }
 async function find() {
   try { S.v = await call("mt_find"); render(); schedule(); }
@@ -277,7 +278,7 @@ function vWaiting() {
     duoStage("두근두근… 찾는 중!", "searching"),
     h("div", { class: "big-cta" },
       h("p", { class: "waiting-line", text: "짝이 나타나면 바로 알려 줄게요." }),
-      h("p", { class: "soft small", text: "이 화면을 닫아도 괜찮아요. 다시 스티커를 찍으면 이어서 기다려요." }),
+      h("p", { class: "soft small", text: "이 화면을 열어 두면 더 빨리 이어져요. 닫아도 계속 기다리고, 다시 스티커를 찍으면 이어서 볼 수 있어요." }),
       btn)));
 }
 
@@ -318,6 +319,7 @@ function vMatch() {
       h("button", { class: "btn", type: "button", onclick: endMatch }, "다음 인연"),
       h("button", { class: "btn ghost", type: "button", html: ICON.flag + "<span>신고</span>", onclick: report })),
     m.i_like && !m.both ? h("p", { class: "soft small center", text: josa(p.nick || "상대", "이", "가") + " 하트를 누르면 연락 방법이 열려요." }) : null,
+    h("p", { class: "soft small center", text: "하루 동안 쪽지나 하트가 없으면 대화가 저절로 끝나요." }),
     form));
 }
 const clip = t => (t.length > 60 ? t.slice(0, 58) + "…" : t);
