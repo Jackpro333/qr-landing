@@ -38,6 +38,18 @@ body { background: var(--paper); }
 .pile .p-string { width: 34%; left: 34%; bottom: 0; transform: rotate(-4deg); }
 .pile .bubble { position: absolute; left: 8%; bottom: 6%; max-width: 46%; font-size: 19px; --tail: 70%; }
 
+.season { padding: 0 0 12px; }
+.xmas { position: relative; display: grid; grid-template-columns: 76px minmax(0, 1fr); gap: 12px 16px; align-items: center; padding: 20px; overflow: hidden; border-radius: var(--r-lg); border: 2.5px solid var(--ink); background: var(--night); color: var(--white); text-decoration: none; box-shadow: var(--lift); transition: transform .12s var(--ease), box-shadow .12s var(--ease); }
+.xmas::before { content: ""; position: absolute; inset: 0; opacity: .5; pointer-events: none; background-image: radial-gradient(circle, var(--white) 0 1.5px, transparent 2px), radial-gradient(circle, var(--white) 0 1px, transparent 1.5px); background-size: 92px 68px, 58px 46px; background-position: 14px 10px, 38px 30px; }
+.xmas > * { position: relative; }
+.xmas img { width: 76px; height: auto; }
+.xmas h2 { font-size: clamp(27px, 4.6vw, 38px); }
+.xmas p { margin: 4px 0 0; font-size: 15px; color: var(--blue-2); }
+.xmas .go { grid-column: 1 / -1; justify-self: start; pointer-events: none; }
+.xmas:hover .go { background: var(--string-2); }
+.xmas:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--shade); }
+.xmas:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+
 .band { padding: 44px 0; }
 .band > h2 { font-size: clamp(32px, 5vw, 44px); margin-bottom: 20px; }
 .family { display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); }
@@ -83,6 +95,9 @@ a.pack:focus-visible { outline: 3px solid var(--blue-ink); outline-offset: 2px; 
 
 @media (min-width: 860px) {
   .hero { grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); padding: 32px 0 56px; min-height: min(640px, calc(100dvh - 68px)); }
+  .xmas { grid-template-columns: 104px minmax(0, 1fr) auto; gap: 24px; padding: 24px 32px; }
+  .xmas img { width: 104px; }
+  .xmas .go { grid-column: auto; }
   .family { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .steps { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .step { grid-template-columns: minmax(0, 1fr); justify-items: start; }
@@ -100,6 +115,7 @@ a.pack:focus-visible { outline: 3px solid var(--blue-ink); outline-offset: 2px; 
     <nav aria-label="바로가기">
       <a href="#family">세 모리</a>
       <a href="#packs">스티커 팩</a>
+      <a href="https://jackpro333.github.io/santamori/">산타모리</a>
       <a class="btn small" href="#open">코드로 열기</a>
     </nav>
   </header>
@@ -115,6 +131,17 @@ a.pack:focus-visible { outline: 3px solid var(--blue-ink); outline-offset: 2px; 
         </div>
       </div>
       <div class="pile" id="pile" aria-hidden="true"></div>
+    </section>
+
+    <section class="season" aria-labelledby="xmas-h">
+      <a class="xmas" href="https://jackpro333.github.io/santamori/">
+        <img src="assets/santamori.svg" alt="" width="200" height="210">
+        <div>
+          <h2 id="xmas-h">산타모리 마을에 눈이 와요</h2>
+          <p>트리를 꾸미고, 편지를 쓰고, 썰매를 타요. 크리스마스 놀이 여덟 가지가 기다려요.</p>
+        </div>
+        <span class="btn primary go">산타모리 마을 가기</span>
+      </a>
     </section>
 
     <section class="band" id="family" aria-labelledby="family-h">
@@ -160,6 +187,7 @@ a.pack:focus-visible { outline: 3px solid var(--blue-ink); outline-offset: 2px; 
       <a href="nemori.html">네모리</a>
       <a href="heartmori.html">하트모리</a>
       <a href="moriting.html">모리팅</a>
+      <a href="https://jackpro333.github.io/santamori/">산타모리</a>
       <a href="admin.html">관리자</a>
     </nav>
   </footer>
